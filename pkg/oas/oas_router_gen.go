@@ -50,6 +50,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		switch elem[0] {
 		case '/': // Prefix: "/v2/"
+			origElem := elem
 			if l := len("/v2/"); len(elem) >= l && elem[0:l] == "/v2/" {
 				elem = elem[l:]
 			} else {
@@ -61,6 +62,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			switch elem[0] {
 			case 'a': // Prefix: "a"
+				origElem := elem
 				if l := len("a"); len(elem) >= l && elem[0:l] == "a" {
 					elem = elem[l:]
 				} else {
@@ -72,6 +74,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case 'c': // Prefix: "ccounts/"
+					origElem := elem
 					if l := len("ccounts/"); len(elem) >= l && elem[0:l] == "ccounts/" {
 						elem = elem[l:]
 					} else {
@@ -83,6 +86,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '_': // Prefix: "_bulk"
+						origElem := elem
 						if l := len("_bulk"); len(elem) >= l && elem[0:l] == "_bulk" {
 							elem = elem[l:]
 						} else {
@@ -100,7 +104,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					case 's': // Prefix: "search"
+						origElem := elem
 						if l := len("search"); len(elem) >= l && elem[0:l] == "search" {
 							elem = elem[l:]
 						} else {
@@ -118,6 +125,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
 					// Param: "account_id"
 					// Match until "/"
@@ -142,6 +151,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/"
+						origElem := elem
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
@@ -153,6 +163,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case 'd': // Prefix: "d"
+							origElem := elem
 							if l := len("d"); len(elem) >= l && elem[0:l] == "d" {
 								elem = elem[l:]
 							} else {
@@ -164,6 +175,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case 'i': // Prefix: "iff"
+								origElem := elem
 								if l := len("iff"); len(elem) >= l && elem[0:l] == "iff" {
 									elem = elem[l:]
 								} else {
@@ -183,7 +195,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							case 'n': // Prefix: "ns/"
+								origElem := elem
 								if l := len("ns/"); len(elem) >= l && elem[0:l] == "ns/" {
 									elem = elem[l:]
 								} else {
@@ -195,6 +210,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 								switch elem[0] {
 								case 'b': // Prefix: "backresolve"
+									origElem := elem
 									if l := len("backresolve"); len(elem) >= l && elem[0:l] == "backresolve" {
 										elem = elem[l:]
 									} else {
@@ -214,7 +230,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 										return
 									}
+
+									elem = origElem
 								case 'e': // Prefix: "expiring"
+									origElem := elem
 									if l := len("expiring"); len(elem) >= l && elem[0:l] == "expiring" {
 										elem = elem[l:]
 									} else {
@@ -234,9 +253,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 										return
 									}
+
+									elem = origElem
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 'e': // Prefix: "events"
+							origElem := elem
 							if l := len("events"); len(elem) >= l && elem[0:l] == "events" {
 								elem = elem[l:]
 							} else {
@@ -257,6 +283,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/"
+								origElem := elem
 								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 									elem = elem[l:]
 								} else {
@@ -268,6 +295,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 								switch elem[0] {
 								case 'e': // Prefix: "emulate"
+									origElem := elem
 									if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
 										elem = elem[l:]
 									} else {
@@ -287,6 +315,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 										return
 									}
+
+									elem = origElem
 								}
 								// Param: "event_id"
 								// Leaf parameter
@@ -307,8 +337,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 'j': // Prefix: "jettons"
+							origElem := elem
 							if l := len("jettons"); len(elem) >= l && elem[0:l] == "jettons" {
 								elem = elem[l:]
 							} else {
@@ -329,6 +364,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/"
+								origElem := elem
 								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 									elem = elem[l:]
 								} else {
@@ -340,6 +376,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 								switch elem[0] {
 								case 'h': // Prefix: "history"
+									origElem := elem
 									if l := len("history"); len(elem) >= l && elem[0:l] == "history" {
 										elem = elem[l:]
 									} else {
@@ -359,6 +396,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 										return
 									}
+
+									elem = origElem
 								}
 								// Param: "jetton_id"
 								// Match until "/"
@@ -370,10 +409,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								elem = elem[idx:]
 
 								if len(elem) == 0 {
-									break
+									switch r.Method {
+									case "GET":
+										s.handleGetAccountJettonBalanceRequest([2]string{
+											args[0],
+											args[1],
+										}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, "GET")
+									}
+
+									return
 								}
 								switch elem[0] {
 								case '/': // Prefix: "/history"
+									origElem := elem
 									if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
 										elem = elem[l:]
 									} else {
@@ -394,9 +444,39 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 										return
 									}
+
+									elem = origElem
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
+						case 'm': // Prefix: "multisigs"
+							origElem := elem
+							if l := len("multisigs"); len(elem) >= l && elem[0:l] == "multisigs" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch r.Method {
+								case "GET":
+									s.handleGetAccountMultisigsRequest([1]string{
+										args[0],
+									}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, "GET")
+								}
+
+								return
+							}
+
+							elem = origElem
 						case 'n': // Prefix: "nfts"
+							origElem := elem
 							if l := len("nfts"); len(elem) >= l && elem[0:l] == "nfts" {
 								elem = elem[l:]
 							} else {
@@ -417,6 +497,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/history"
+								origElem := elem
 								if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
 									elem = elem[l:]
 								} else {
@@ -436,8 +517,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 'p': // Prefix: "publickey"
+							origElem := elem
 							if l := len("publickey"); len(elem) >= l && elem[0:l] == "publickey" {
 								elem = elem[l:]
 							} else {
@@ -457,7 +543,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 'r': // Prefix: "reindex"
+							origElem := elem
 							if l := len("reindex"); len(elem) >= l && elem[0:l] == "reindex" {
 								elem = elem[l:]
 							} else {
@@ -477,7 +566,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 's': // Prefix: "subscriptions"
+							origElem := elem
 							if l := len("subscriptions"); len(elem) >= l && elem[0:l] == "subscriptions" {
 								elem = elem[l:]
 							} else {
@@ -497,7 +589,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 't': // Prefix: "traces"
+							origElem := elem
 							if l := len("traces"); len(elem) >= l && elem[0:l] == "traces" {
 								elem = elem[l:]
 							} else {
@@ -517,9 +612,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'd': // Prefix: "ddress/"
+					origElem := elem
 					if l := len("ddress/"); len(elem) >= l && elem[0:l] == "ddress/" {
 						elem = elem[l:]
 					} else {
@@ -540,6 +642,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/parse"
+						origElem := elem
 						if l := len("/parse"); len(elem) >= l && elem[0:l] == "/parse" {
 							elem = elem[l:]
 						} else {
@@ -559,9 +662,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'b': // Prefix: "blockchain/"
+				origElem := elem
 				if l := len("blockchain/"); len(elem) >= l && elem[0:l] == "blockchain/" {
 					elem = elem[l:]
 				} else {
@@ -573,6 +683,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case 'a': // Prefix: "accounts/"
+					origElem := elem
 					if l := len("accounts/"); len(elem) >= l && elem[0:l] == "accounts/" {
 						elem = elem[l:]
 					} else {
@@ -602,6 +713,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/"
+						origElem := elem
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
@@ -613,6 +725,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case 'i': // Prefix: "inspect"
+							origElem := elem
 							if l := len("inspect"); len(elem) >= l && elem[0:l] == "inspect" {
 								elem = elem[l:]
 							} else {
@@ -632,7 +745,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 'm': // Prefix: "methods/"
+							origElem := elem
 							if l := len("methods/"); len(elem) >= l && elem[0:l] == "methods/" {
 								elem = elem[l:]
 							} else {
@@ -658,7 +774,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 't': // Prefix: "transactions"
+							origElem := elem
 							if l := len("transactions"); len(elem) >= l && elem[0:l] == "transactions" {
 								elem = elem[l:]
 							} else {
@@ -678,9 +797,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'b': // Prefix: "blocks/"
+					origElem := elem
 					if l := len("blocks/"); len(elem) >= l && elem[0:l] == "blocks/" {
 						elem = elem[l:]
 					} else {
@@ -710,6 +836,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/transactions"
+						origElem := elem
 						if l := len("/transactions"); len(elem) >= l && elem[0:l] == "/transactions" {
 							elem = elem[l:]
 						} else {
@@ -729,8 +856,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'c': // Prefix: "config"
+					origElem := elem
 					if l := len("config"); len(elem) >= l && elem[0:l] == "config" {
 						elem = elem[l:]
 					} else {
@@ -749,6 +881,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/raw"
+						origElem := elem
 						if l := len("/raw"); len(elem) >= l && elem[0:l] == "/raw" {
 							elem = elem[l:]
 						} else {
@@ -766,8 +899,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'm': // Prefix: "m"
+					origElem := elem
 					if l := len("m"); len(elem) >= l && elem[0:l] == "m" {
 						elem = elem[l:]
 					} else {
@@ -779,6 +917,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case 'a': // Prefix: "asterchain"
+						origElem := elem
 						if l := len("asterchain"); len(elem) >= l && elem[0:l] == "asterchain" {
 							elem = elem[l:]
 						} else {
@@ -790,6 +929,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case '-': // Prefix: "-head"
+							origElem := elem
 							if l := len("-head"); len(elem) >= l && elem[0:l] == "-head" {
 								elem = elem[l:]
 							} else {
@@ -807,7 +947,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case '/': // Prefix: "/"
+							origElem := elem
 							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
 							} else {
@@ -828,6 +971,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/"
+								origElem := elem
 								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 									elem = elem[l:]
 								} else {
@@ -838,7 +982,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									break
 								}
 								switch elem[0] {
+								case 'b': // Prefix: "blocks"
+									origElem := elem
+									if l := len("blocks"); len(elem) >= l && elem[0:l] == "blocks" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetBlockchainMasterchainBlocksRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET")
+										}
+
+										return
+									}
+
+									elem = origElem
 								case 'c': // Prefix: "config"
+									origElem := elem
 									if l := len("config"); len(elem) >= l && elem[0:l] == "config" {
 										elem = elem[l:]
 									} else {
@@ -859,6 +1027,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									}
 									switch elem[0] {
 									case '/': // Prefix: "/raw"
+										origElem := elem
 										if l := len("/raw"); len(elem) >= l && elem[0:l] == "/raw" {
 											elem = elem[l:]
 										} else {
@@ -878,8 +1047,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 											return
 										}
+
+										elem = origElem
 									}
+
+									elem = origElem
 								case 's': // Prefix: "shards"
+									origElem := elem
 									if l := len("shards"); len(elem) >= l && elem[0:l] == "shards" {
 										elem = elem[l:]
 									} else {
@@ -899,10 +1073,42 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 										return
 									}
+
+									elem = origElem
+								case 't': // Prefix: "transactions"
+									origElem := elem
+									if l := len("transactions"); len(elem) >= l && elem[0:l] == "transactions" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetBlockchainMasterchainTransactionsRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET")
+										}
+
+										return
+									}
+
+									elem = origElem
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 'e': // Prefix: "essage"
+						origElem := elem
 						if l := len("essage"); len(elem) >= l && elem[0:l] == "essage" {
 							elem = elem[l:]
 						} else {
@@ -921,6 +1127,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case 's': // Prefix: "s/"
+							origElem := elem
 							if l := len("s/"); len(elem) >= l && elem[0:l] == "s/" {
 								elem = elem[l:]
 							} else {
@@ -941,6 +1148,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/transaction"
+								origElem := elem
 								if l := len("/transaction"); len(elem) >= l && elem[0:l] == "/transaction" {
 									elem = elem[l:]
 								} else {
@@ -960,10 +1168,40 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
+				case 'r': // Prefix: "reduced/blocks"
+					origElem := elem
+					if l := len("reduced/blocks"); len(elem) >= l && elem[0:l] == "reduced/blocks" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleGetReducedBlockchainBlocksRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, "GET")
+						}
+
+						return
+					}
+
+					elem = origElem
 				case 't': // Prefix: "transactions/"
+					origElem := elem
 					if l := len("transactions/"); len(elem) >= l && elem[0:l] == "transactions/" {
 						elem = elem[l:]
 					} else {
@@ -988,7 +1226,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				case 'v': // Prefix: "validators"
+					origElem := elem
 					if l := len("validators"); len(elem) >= l && elem[0:l] == "validators" {
 						elem = elem[l:]
 					} else {
@@ -1006,8 +1247,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'd': // Prefix: "dns/"
+				origElem := elem
 				if l := len("dns/"); len(elem) >= l && elem[0:l] == "dns/" {
 					elem = elem[l:]
 				} else {
@@ -1019,6 +1265,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case 'a': // Prefix: "auctions"
+					origElem := elem
 					if l := len("auctions"); len(elem) >= l && elem[0:l] == "auctions" {
 						elem = elem[l:]
 					} else {
@@ -1036,6 +1283,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
 				// Param: "domain_name"
 				// Match until "/"
@@ -1060,6 +1309,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/"
+					origElem := elem
 					if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 						elem = elem[l:]
 					} else {
@@ -1071,6 +1321,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case 'b': // Prefix: "bids"
+						origElem := elem
 						if l := len("bids"); len(elem) >= l && elem[0:l] == "bids" {
 							elem = elem[l:]
 						} else {
@@ -1090,7 +1341,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					case 'r': // Prefix: "resolve"
+						origElem := elem
 						if l := len("resolve"); len(elem) >= l && elem[0:l] == "resolve" {
 							elem = elem[l:]
 						} else {
@@ -1110,10 +1364,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
-			case 'e': // Prefix: "events/"
-				if l := len("events/"); len(elem) >= l && elem[0:l] == "events/" {
+
+				elem = origElem
+			case 'e': // Prefix: "e"
+				origElem := elem
+				if l := len("e"); len(elem) >= l && elem[0:l] == "e" {
 					elem = elem[l:]
 				} else {
 					break
@@ -1123,49 +1384,266 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
-				case 'e': // Prefix: "emulate"
-					if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
+				case 'v': // Prefix: "vents/"
+					origElem := elem
+					if l := len("vents/"); len(elem) >= l && elem[0:l] == "vents/" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
 					if len(elem) == 0 {
-						// Leaf node.
+						break
+					}
+					switch elem[0] {
+					case 'e': // Prefix: "emulate"
+						origElem := elem
+						if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "POST":
+								s.handleEmulateMessageToEventRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "POST")
+							}
+
+							return
+						}
+
+						elem = origElem
+					}
+					// Param: "event_id"
+					// Match until "/"
+					idx := strings.IndexByte(elem, '/')
+					if idx < 0 {
+						idx = len(elem)
+					}
+					args[0] = elem[:idx]
+					elem = elem[idx:]
+
+					if len(elem) == 0 {
 						switch r.Method {
-						case "POST":
-							s.handleEmulateMessageToEventRequest([0]string{}, elemIsEscaped, w, r)
+						case "GET":
+							s.handleGetEventRequest([1]string{
+								args[0],
+							}, elemIsEscaped, w, r)
 						default:
-							s.notAllowed(w, r, "POST")
+							s.notAllowed(w, r, "GET")
 						}
 
 						return
 					}
-				}
-				// Param: "event_id"
-				// Match until "/"
-				idx := strings.IndexByte(elem, '/')
-				if idx < 0 {
-					idx = len(elem)
-				}
-				args[0] = elem[:idx]
-				elem = elem[idx:]
+					switch elem[0] {
+					case '/': // Prefix: "/jettons"
+						origElem := elem
+						if l := len("/jettons"); len(elem) >= l && elem[0:l] == "/jettons" {
+							elem = elem[l:]
+						} else {
+							break
+						}
 
-				if len(elem) == 0 {
-					switch r.Method {
-					case "GET":
-						s.handleGetEventRequest([1]string{
-							args[0],
-						}, elemIsEscaped, w, r)
-					default:
-						s.notAllowed(w, r, "GET")
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetJettonsEventsRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+						elem = origElem
 					}
 
-					return
+					elem = origElem
+				case 'x': // Prefix: "xperimental/"
+					origElem := elem
+					if l := len("xperimental/"); len(elem) >= l && elem[0:l] == "xperimental/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case 'a': // Prefix: "accounts/"
+						origElem := elem
+						if l := len("accounts/"); len(elem) >= l && elem[0:l] == "accounts/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						// Param: "account_id"
+						// Match until "/"
+						idx := strings.IndexByte(elem, '/')
+						if idx < 0 {
+							idx = len(elem)
+						}
+						args[0] = elem[:idx]
+						elem = elem[idx:]
+
+						if len(elem) == 0 {
+							break
+						}
+						switch elem[0] {
+						case '/': // Prefix: "/inscriptions"
+							origElem := elem
+							if l := len("/inscriptions"); len(elem) >= l && elem[0:l] == "/inscriptions" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								switch r.Method {
+								case "GET":
+									s.handleGetAccountInscriptionsRequest([1]string{
+										args[0],
+									}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, "GET")
+								}
+
+								return
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/"
+								origElem := elem
+								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case 'h': // Prefix: "history"
+									origElem := elem
+									if l := len("history"); len(elem) >= l && elem[0:l] == "history" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetAccountInscriptionsHistoryRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET")
+										}
+
+										return
+									}
+
+									elem = origElem
+								}
+								// Param: "ticker"
+								// Match until "/"
+								idx := strings.IndexByte(elem, '/')
+								if idx < 0 {
+									idx = len(elem)
+								}
+								args[1] = elem[:idx]
+								elem = elem[idx:]
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case '/': // Prefix: "/history"
+									origElem := elem
+									if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetAccountInscriptionsHistoryByTickerRequest([2]string{
+												args[0],
+												args[1],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET")
+										}
+
+										return
+									}
+
+									elem = origElem
+								}
+
+								elem = origElem
+							}
+
+							elem = origElem
+						}
+
+						elem = origElem
+					case 'i': // Prefix: "inscriptions/op-template"
+						origElem := elem
+						if l := len("inscriptions/op-template"); len(elem) >= l && elem[0:l] == "inscriptions/op-template" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetInscriptionOpTemplateRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+						elem = origElem
+					}
+
+					elem = origElem
+				}
+
+				elem = origElem
+			case 'g': // Prefix: "gasless/"
+				origElem := elem
+				if l := len("gasless/"); len(elem) >= l && elem[0:l] == "gasless/" {
+					elem = elem[l:]
+				} else {
+					break
+				}
+
+				if len(elem) == 0 {
+					break
 				}
 				switch elem[0] {
-				case '/': // Prefix: "/jettons"
-					if l := len("/jettons"); len(elem) >= l && elem[0:l] == "/jettons" {
+				case 'c': // Prefix: "config"
+					origElem := elem
+					if l := len("config"); len(elem) >= l && elem[0:l] == "config" {
 						elem = elem[l:]
 					} else {
 						break
@@ -1175,17 +1653,69 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						// Leaf node.
 						switch r.Method {
 						case "GET":
-							s.handleGetJettonsEventsRequest([1]string{
-								args[0],
-							}, elemIsEscaped, w, r)
+							s.handleGaslessConfigRequest([0]string{}, elemIsEscaped, w, r)
 						default:
 							s.notAllowed(w, r, "GET")
 						}
 
 						return
 					}
+
+					elem = origElem
+				case 'e': // Prefix: "estimate/"
+					origElem := elem
+					if l := len("estimate/"); len(elem) >= l && elem[0:l] == "estimate/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					// Param: "master_id"
+					// Leaf parameter
+					args[0] = elem
+					elem = ""
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "POST":
+							s.handleGaslessEstimateRequest([1]string{
+								args[0],
+							}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, "POST")
+						}
+
+						return
+					}
+
+					elem = origElem
+				case 's': // Prefix: "send"
+					origElem := elem
+					if l := len("send"); len(elem) >= l && elem[0:l] == "send" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "POST":
+							s.handleGaslessSendRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, "POST")
+						}
+
+						return
+					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'j': // Prefix: "jettons"
+				origElem := elem
 				if l := len("jettons"); len(elem) >= l && elem[0:l] == "jettons" {
 					elem = elem[l:]
 				} else {
@@ -1204,6 +1734,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/"
+					origElem := elem
 					if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 						elem = elem[l:]
 					} else {
@@ -1232,29 +1763,100 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 					switch elem[0] {
-					case '/': // Prefix: "/holders"
-						if l := len("/holders"); len(elem) >= l && elem[0:l] == "/holders" {
+					case '/': // Prefix: "/"
+						origElem := elem
+						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
 							break
 						}
 
 						if len(elem) == 0 {
-							// Leaf node.
-							switch r.Method {
-							case "GET":
-								s.handleGetJettonHoldersRequest([1]string{
-									args[0],
-								}, elemIsEscaped, w, r)
-							default:
-								s.notAllowed(w, r, "GET")
+							break
+						}
+						switch elem[0] {
+						case 'h': // Prefix: "holders"
+							origElem := elem
+							if l := len("holders"); len(elem) >= l && elem[0:l] == "holders" {
+								elem = elem[l:]
+							} else {
+								break
 							}
 
-							return
+							if len(elem) == 0 {
+								// Leaf node.
+								switch r.Method {
+								case "GET":
+									s.handleGetJettonHoldersRequest([1]string{
+										args[0],
+									}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, "GET")
+								}
+
+								return
+							}
+
+							elem = origElem
+						case 't': // Prefix: "transfer/"
+							origElem := elem
+							if l := len("transfer/"); len(elem) >= l && elem[0:l] == "transfer/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							// Param: "account_id"
+							// Match until "/"
+							idx := strings.IndexByte(elem, '/')
+							if idx < 0 {
+								idx = len(elem)
+							}
+							args[1] = elem[:idx]
+							elem = elem[idx:]
+
+							if len(elem) == 0 {
+								break
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/payload"
+								origElem := elem
+								if l := len("/payload"); len(elem) >= l && elem[0:l] == "/payload" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									// Leaf node.
+									switch r.Method {
+									case "GET":
+										s.handleGetJettonTransferPayloadRequest([2]string{
+											args[0],
+											args[1],
+										}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, "GET")
+									}
+
+									return
+								}
+
+								elem = origElem
+							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'l': // Prefix: "liteserver/"
+				origElem := elem
 				if l := len("liteserver/"); len(elem) >= l && elem[0:l] == "liteserver/" {
 					elem = elem[l:]
 				} else {
@@ -1266,6 +1868,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case 'g': // Prefix: "get_"
+					origElem := elem
 					if l := len("get_"); len(elem) >= l && elem[0:l] == "get_" {
 						elem = elem[l:]
 					} else {
@@ -1277,6 +1880,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case 'a': // Prefix: "a"
+						origElem := elem
 						if l := len("a"); len(elem) >= l && elem[0:l] == "a" {
 							elem = elem[l:]
 						} else {
@@ -1288,6 +1892,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case 'c': // Prefix: "ccount_state/"
+							origElem := elem
 							if l := len("ccount_state/"); len(elem) >= l && elem[0:l] == "ccount_state/" {
 								elem = elem[l:]
 							} else {
@@ -1312,7 +1917,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 'l': // Prefix: "ll_shards_info/"
+							origElem := elem
 							if l := len("ll_shards_info/"); len(elem) >= l && elem[0:l] == "ll_shards_info/" {
 								elem = elem[l:]
 							} else {
@@ -1337,8 +1945,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 'b': // Prefix: "block"
+						origElem := elem
 						if l := len("block"); len(elem) >= l && elem[0:l] == "block" {
 							elem = elem[l:]
 						} else {
@@ -1350,6 +1963,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case '/': // Prefix: "/"
+							origElem := elem
 							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
 							} else {
@@ -1374,7 +1988,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case '_': // Prefix: "_"
+							origElem := elem
 							if l := len("_"); len(elem) >= l && elem[0:l] == "_" {
 								elem = elem[l:]
 							} else {
@@ -1386,6 +2003,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case 'h': // Prefix: "header/"
+								origElem := elem
 								if l := len("header/"); len(elem) >= l && elem[0:l] == "header/" {
 									elem = elem[l:]
 								} else {
@@ -1410,7 +2028,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							case 'p': // Prefix: "proof"
+								origElem := elem
 								if l := len("proof"); len(elem) >= l && elem[0:l] == "proof" {
 									elem = elem[l:]
 								} else {
@@ -1428,9 +2049,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 'c': // Prefix: "config_all/"
+						origElem := elem
 						if l := len("config_all/"); len(elem) >= l && elem[0:l] == "config_all/" {
 							elem = elem[l:]
 						} else {
@@ -1455,7 +2083,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					case 'm': // Prefix: "masterchain_info"
+						origElem := elem
 						if l := len("masterchain_info"); len(elem) >= l && elem[0:l] == "masterchain_info" {
 							elem = elem[l:]
 						} else {
@@ -1474,6 +2105,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case '_': // Prefix: "_ext"
+							origElem := elem
 							if l := len("_ext"); len(elem) >= l && elem[0:l] == "_ext" {
 								elem = elem[l:]
 							} else {
@@ -1491,8 +2123,34 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
+					case 'o': // Prefix: "out_msg_queue_sizes"
+						origElem := elem
+						if l := len("out_msg_queue_sizes"); len(elem) >= l && elem[0:l] == "out_msg_queue_sizes" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetOutMsgQueueSizesRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+						elem = origElem
 					case 's': // Prefix: "s"
+						origElem := elem
 						if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
 							elem = elem[l:]
 						} else {
@@ -1504,6 +2162,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case 'h': // Prefix: "hard_"
+							origElem := elem
 							if l := len("hard_"); len(elem) >= l && elem[0:l] == "hard_" {
 								elem = elem[l:]
 							} else {
@@ -1515,6 +2174,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 							switch elem[0] {
 							case 'b': // Prefix: "block_proof/"
+								origElem := elem
 								if l := len("block_proof/"); len(elem) >= l && elem[0:l] == "block_proof/" {
 									elem = elem[l:]
 								} else {
@@ -1539,7 +2199,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							case 'i': // Prefix: "info/"
+								origElem := elem
 								if l := len("info/"); len(elem) >= l && elem[0:l] == "info/" {
 									elem = elem[l:]
 								} else {
@@ -1564,8 +2227,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 't': // Prefix: "tate/"
+							origElem := elem
 							if l := len("tate/"); len(elem) >= l && elem[0:l] == "tate/" {
 								elem = elem[l:]
 							} else {
@@ -1590,8 +2258,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 't': // Prefix: "t"
+						origElem := elem
 						if l := len("t"); len(elem) >= l && elem[0:l] == "t" {
 							elem = elem[l:]
 						} else {
@@ -1603,6 +2276,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case 'i': // Prefix: "ime"
+							origElem := elem
 							if l := len("ime"); len(elem) >= l && elem[0:l] == "ime" {
 								elem = elem[l:]
 							} else {
@@ -1620,7 +2294,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						case 'r': // Prefix: "ransactions/"
+							origElem := elem
 							if l := len("ransactions/"); len(elem) >= l && elem[0:l] == "ransactions/" {
 								elem = elem[l:]
 							} else {
@@ -1645,9 +2322,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'l': // Prefix: "list_block_transactions/"
+					origElem := elem
 					if l := len("list_block_transactions/"); len(elem) >= l && elem[0:l] == "list_block_transactions/" {
 						elem = elem[l:]
 					} else {
@@ -1672,7 +2356,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				case 's': // Prefix: "send_message"
+					origElem := elem
 					if l := len("send_message"); len(elem) >= l && elem[0:l] == "send_message" {
 						elem = elem[l:]
 					} else {
@@ -1690,26 +2377,77 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
-			case 'm': // Prefix: "message/decode"
-				if l := len("message/decode"); len(elem) >= l && elem[0:l] == "message/decode" {
+
+				elem = origElem
+			case 'm': // Prefix: "m"
+				origElem := elem
+				if l := len("m"); len(elem) >= l && elem[0:l] == "m" {
 					elem = elem[l:]
 				} else {
 					break
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
-					switch r.Method {
-					case "POST":
-						s.handleDecodeMessageRequest([0]string{}, elemIsEscaped, w, r)
-					default:
-						s.notAllowed(w, r, "POST")
+					break
+				}
+				switch elem[0] {
+				case 'e': // Prefix: "essage/decode"
+					origElem := elem
+					if l := len("essage/decode"); len(elem) >= l && elem[0:l] == "essage/decode" {
+						elem = elem[l:]
+					} else {
+						break
 					}
 
-					return
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "POST":
+							s.handleDecodeMessageRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, "POST")
+						}
+
+						return
+					}
+
+					elem = origElem
+				case 'u': // Prefix: "ultisig/"
+					origElem := elem
+					if l := len("ultisig/"); len(elem) >= l && elem[0:l] == "ultisig/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					// Param: "account_id"
+					// Leaf parameter
+					args[0] = elem
+					elem = ""
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleGetMultisigAccountRequest([1]string{
+								args[0],
+							}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, "GET")
+						}
+
+						return
+					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'n': // Prefix: "nfts/"
+				origElem := elem
 				if l := len("nfts/"); len(elem) >= l && elem[0:l] == "nfts/" {
 					elem = elem[l:]
 				} else {
@@ -1721,6 +2459,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case '_': // Prefix: "_bulk"
+					origElem := elem
 					if l := len("_bulk"); len(elem) >= l && elem[0:l] == "_bulk" {
 						elem = elem[l:]
 					} else {
@@ -1738,7 +2477,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				case 'c': // Prefix: "collections"
+					origElem := elem
 					if l := len("collections"); len(elem) >= l && elem[0:l] == "collections" {
 						elem = elem[l:]
 					} else {
@@ -1757,6 +2499,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/"
+						origElem := elem
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
@@ -1786,6 +2529,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 						switch elem[0] {
 						case '/': // Prefix: "/items"
+							origElem := elem
 							if l := len("/items"); len(elem) >= l && elem[0:l] == "/items" {
 								elem = elem[l:]
 							} else {
@@ -1805,8 +2549,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 								return
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
 				// Param: "account_id"
 				// Match until "/"
@@ -1831,6 +2581,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/history"
+					origElem := elem
 					if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
 						elem = elem[l:]
 					} else {
@@ -1850,8 +2601,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'p': // Prefix: "pubkeys/"
+				origElem := elem
 				if l := len("pubkeys/"); len(elem) >= l && elem[0:l] == "pubkeys/" {
 					elem = elem[l:]
 				} else {
@@ -1872,6 +2628,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/wallets"
+					origElem := elem
 					if l := len("/wallets"); len(elem) >= l && elem[0:l] == "/wallets" {
 						elem = elem[l:]
 					} else {
@@ -1891,8 +2648,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'r': // Prefix: "rates"
+				origElem := elem
 				if l := len("rates"); len(elem) >= l && elem[0:l] == "rates" {
 					elem = elem[l:]
 				} else {
@@ -1910,26 +2672,68 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				switch elem[0] {
-				case '/': // Prefix: "/chart"
-					if l := len("/chart"); len(elem) >= l && elem[0:l] == "/chart" {
+				case '/': // Prefix: "/"
+					origElem := elem
+					if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
 					if len(elem) == 0 {
-						// Leaf node.
-						switch r.Method {
-						case "GET":
-							s.handleGetChartRatesRequest([0]string{}, elemIsEscaped, w, r)
-						default:
-							s.notAllowed(w, r, "GET")
+						break
+					}
+					switch elem[0] {
+					case 'c': // Prefix: "chart"
+						origElem := elem
+						if l := len("chart"); len(elem) >= l && elem[0:l] == "chart" {
+							elem = elem[l:]
+						} else {
+							break
 						}
 
-						return
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetChartRatesRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+						elem = origElem
+					case 'm': // Prefix: "markets"
+						origElem := elem
+						if l := len("markets"); len(elem) >= l && elem[0:l] == "markets" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetMarketsRatesRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 's': // Prefix: "st"
+				origElem := elem
 				if l := len("st"); len(elem) >= l && elem[0:l] == "st" {
 					elem = elem[l:]
 				} else {
@@ -1940,8 +2744,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
-				case 'a': // Prefix: "aking/"
-					if l := len("aking/"); len(elem) >= l && elem[0:l] == "aking/" {
+				case 'a': // Prefix: "a"
+					origElem := elem
+					if l := len("a"); len(elem) >= l && elem[0:l] == "a" {
 						elem = elem[l:]
 					} else {
 						break
@@ -1951,49 +2756,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						break
 					}
 					switch elem[0] {
-					case 'n': // Prefix: "nominator/"
-						if l := len("nominator/"); len(elem) >= l && elem[0:l] == "nominator/" {
-							elem = elem[l:]
-						} else {
-							break
-						}
-
-						// Param: "account_id"
-						// Match until "/"
-						idx := strings.IndexByte(elem, '/')
-						if idx < 0 {
-							idx = len(elem)
-						}
-						args[0] = elem[:idx]
-						elem = elem[idx:]
-
-						if len(elem) == 0 {
-							break
-						}
-						switch elem[0] {
-						case '/': // Prefix: "/pools"
-							if l := len("/pools"); len(elem) >= l && elem[0:l] == "/pools" {
-								elem = elem[l:]
-							} else {
-								break
-							}
-
-							if len(elem) == 0 {
-								// Leaf node.
-								switch r.Method {
-								case "GET":
-									s.handleGetAccountNominatorsPoolsRequest([1]string{
-										args[0],
-									}, elemIsEscaped, w, r)
-								default:
-									s.notAllowed(w, r, "GET")
-								}
-
-								return
-							}
-						}
-					case 'p': // Prefix: "pool"
-						if l := len("pool"); len(elem) >= l && elem[0:l] == "pool" {
+					case 'k': // Prefix: "king/"
+						origElem := elem
+						if l := len("king/"); len(elem) >= l && elem[0:l] == "king/" {
 							elem = elem[l:]
 						} else {
 							break
@@ -2003,8 +2768,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							break
 						}
 						switch elem[0] {
-						case '/': // Prefix: "/"
-							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+						case 'n': // Prefix: "nominator/"
+							origElem := elem
+							if l := len("nominator/"); len(elem) >= l && elem[0:l] == "nominator/" {
 								elem = elem[l:]
 							} else {
 								break
@@ -2020,20 +2786,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							elem = elem[idx:]
 
 							if len(elem) == 0 {
-								switch r.Method {
-								case "GET":
-									s.handleGetStakingPoolInfoRequest([1]string{
-										args[0],
-									}, elemIsEscaped, w, r)
-								default:
-									s.notAllowed(w, r, "GET")
-								}
-
-								return
+								break
 							}
 							switch elem[0] {
-							case '/': // Prefix: "/history"
-								if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
+							case '/': // Prefix: "/pools"
+								origElem := elem
+								if l := len("/pools"); len(elem) >= l && elem[0:l] == "/pools" {
 									elem = elem[l:]
 								} else {
 									break
@@ -2043,7 +2801,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									// Leaf node.
 									switch r.Method {
 									case "GET":
-										s.handleGetStakingPoolHistoryRequest([1]string{
+										s.handleGetAccountNominatorsPoolsRequest([1]string{
 											args[0],
 										}, elemIsEscaped, w, r)
 									default:
@@ -2052,28 +2810,132 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									return
 								}
+
+								elem = origElem
 							}
-						case 's': // Prefix: "s"
-							if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
+
+							elem = origElem
+						case 'p': // Prefix: "pool"
+							origElem := elem
+							if l := len("pool"); len(elem) >= l && elem[0:l] == "pool" {
 								elem = elem[l:]
 							} else {
 								break
 							}
 
 							if len(elem) == 0 {
-								// Leaf node.
-								switch r.Method {
-								case "GET":
-									s.handleGetStakingPoolsRequest([0]string{}, elemIsEscaped, w, r)
-								default:
-									s.notAllowed(w, r, "GET")
+								break
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/"
+								origElem := elem
+								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+									elem = elem[l:]
+								} else {
+									break
 								}
 
-								return
+								// Param: "account_id"
+								// Match until "/"
+								idx := strings.IndexByte(elem, '/')
+								if idx < 0 {
+									idx = len(elem)
+								}
+								args[0] = elem[:idx]
+								elem = elem[idx:]
+
+								if len(elem) == 0 {
+									switch r.Method {
+									case "GET":
+										s.handleGetStakingPoolInfoRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, "GET")
+									}
+
+									return
+								}
+								switch elem[0] {
+								case '/': // Prefix: "/history"
+									origElem := elem
+									if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleGetStakingPoolHistoryRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, "GET")
+										}
+
+										return
+									}
+
+									elem = origElem
+								}
+
+								elem = origElem
+							case 's': // Prefix: "s"
+								origElem := elem
+								if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									// Leaf node.
+									switch r.Method {
+									case "GET":
+										s.handleGetStakingPoolsRequest([0]string{}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, "GET")
+									}
+
+									return
+								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
+					case 't': // Prefix: "tus"
+						origElem := elem
+						if l := len("tus"); len(elem) >= l && elem[0:l] == "tus" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleStatusRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'o': // Prefix: "orage/providers"
+					origElem := elem
 					if l := len("orage/providers"); len(elem) >= l && elem[0:l] == "orage/providers" {
 						elem = elem[l:]
 					} else {
@@ -2091,8 +2953,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 't': // Prefix: "t"
+				origElem := elem
 				if l := len("t"); len(elem) >= l && elem[0:l] == "t" {
 					elem = elem[l:]
 				} else {
@@ -2104,6 +2971,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case 'o': // Prefix: "onconnect/"
+					origElem := elem
 					if l := len("onconnect/"); len(elem) >= l && elem[0:l] == "onconnect/" {
 						elem = elem[l:]
 					} else {
@@ -2115,6 +2983,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case 'p': // Prefix: "payload"
+						origElem := elem
 						if l := len("payload"); len(elem) >= l && elem[0:l] == "payload" {
 							elem = elem[l:]
 						} else {
@@ -2132,7 +3001,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					case 's': // Prefix: "stateinit"
+						origElem := elem
 						if l := len("stateinit"); len(elem) >= l && elem[0:l] == "stateinit" {
 							elem = elem[l:]
 						} else {
@@ -2150,8 +3022,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'r': // Prefix: "races/"
+					origElem := elem
 					if l := len("races/"); len(elem) >= l && elem[0:l] == "races/" {
 						elem = elem[l:]
 					} else {
@@ -2163,6 +3040,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 					switch elem[0] {
 					case 'e': // Prefix: "emulate"
+						origElem := elem
 						if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
 							elem = elem[l:]
 						} else {
@@ -2180,6 +3058,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 							return
 						}
+
+						elem = origElem
 					}
 					// Param: "trace_id"
 					// Leaf parameter
@@ -2199,8 +3079,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'w': // Prefix: "wallet/"
+				origElem := elem
 				if l := len("wallet/"); len(elem) >= l && elem[0:l] == "wallet/" {
 					elem = elem[l:]
 				} else {
@@ -2212,6 +3097,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case 'a': // Prefix: "auth/proof"
+					origElem := elem
 					if l := len("auth/proof"); len(elem) >= l && elem[0:l] == "auth/proof" {
 						elem = elem[l:]
 					} else {
@@ -2229,7 +3115,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				case 'b': // Prefix: "backup"
+					origElem := elem
 					if l := len("backup"); len(elem) >= l && elem[0:l] == "backup" {
 						elem = elem[l:]
 					} else {
@@ -2249,7 +3138,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				case 'e': // Prefix: "emulate"
+					origElem := elem
 					if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
 						elem = elem[l:]
 					} else {
@@ -2267,6 +3159,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
 				// Param: "account_id"
 				// Match until "/"
@@ -2282,6 +3176,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/seqno"
+					origElem := elem
 					if l := len("/seqno"); len(elem) >= l && elem[0:l] == "/seqno" {
 						elem = elem[l:]
 					} else {
@@ -2301,8 +3196,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 						return
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			}
+
+			elem = origElem
 		}
 	}
 	s.notFound(w, r)
@@ -2384,6 +3285,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 		}
 		switch elem[0] {
 		case '/': // Prefix: "/v2/"
+			origElem := elem
 			if l := len("/v2/"); len(elem) >= l && elem[0:l] == "/v2/" {
 				elem = elem[l:]
 			} else {
@@ -2395,6 +3297,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 			}
 			switch elem[0] {
 			case 'a': // Prefix: "a"
+				origElem := elem
 				if l := len("a"); len(elem) >= l && elem[0:l] == "a" {
 					elem = elem[l:]
 				} else {
@@ -2406,6 +3309,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case 'c': // Prefix: "ccounts/"
+					origElem := elem
 					if l := len("ccounts/"); len(elem) >= l && elem[0:l] == "ccounts/" {
 						elem = elem[l:]
 					} else {
@@ -2417,6 +3321,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '_': // Prefix: "_bulk"
+						origElem := elem
 						if l := len("_bulk"); len(elem) >= l && elem[0:l] == "_bulk" {
 							elem = elem[l:]
 						} else {
@@ -2438,7 +3343,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					case 's': // Prefix: "search"
+						origElem := elem
 						if l := len("search"); len(elem) >= l && elem[0:l] == "search" {
 							elem = elem[l:]
 						} else {
@@ -2460,6 +3368,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
 					// Param: "account_id"
 					// Match until "/"
@@ -2486,6 +3396,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/"
+						origElem := elem
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
@@ -2497,6 +3408,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case 'd': // Prefix: "d"
+							origElem := elem
 							if l := len("d"); len(elem) >= l && elem[0:l] == "d" {
 								elem = elem[l:]
 							} else {
@@ -2508,6 +3420,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case 'i': // Prefix: "iff"
+								origElem := elem
 								if l := len("iff"); len(elem) >= l && elem[0:l] == "iff" {
 									elem = elem[l:]
 								} else {
@@ -2529,7 +3442,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							case 'n': // Prefix: "ns/"
+								origElem := elem
 								if l := len("ns/"); len(elem) >= l && elem[0:l] == "ns/" {
 									elem = elem[l:]
 								} else {
@@ -2541,6 +3457,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								}
 								switch elem[0] {
 								case 'b': // Prefix: "backresolve"
+									origElem := elem
 									if l := len("backresolve"); len(elem) >= l && elem[0:l] == "backresolve" {
 										elem = elem[l:]
 									} else {
@@ -2562,7 +3479,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return
 										}
 									}
+
+									elem = origElem
 								case 'e': // Prefix: "expiring"
+									origElem := elem
 									if l := len("expiring"); len(elem) >= l && elem[0:l] == "expiring" {
 										elem = elem[l:]
 									} else {
@@ -2584,9 +3504,16 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return
 										}
 									}
+
+									elem = origElem
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 'e': // Prefix: "events"
+							origElem := elem
 							if l := len("events"); len(elem) >= l && elem[0:l] == "events" {
 								elem = elem[l:]
 							} else {
@@ -2609,6 +3536,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/"
+								origElem := elem
 								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 									elem = elem[l:]
 								} else {
@@ -2620,6 +3548,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								}
 								switch elem[0] {
 								case 'e': // Prefix: "emulate"
+									origElem := elem
 									if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
 										elem = elem[l:]
 									} else {
@@ -2641,6 +3570,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return
 										}
 									}
+
+									elem = origElem
 								}
 								// Param: "event_id"
 								// Leaf parameter
@@ -2662,8 +3593,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 'j': // Prefix: "jettons"
+							origElem := elem
 							if l := len("jettons"); len(elem) >= l && elem[0:l] == "jettons" {
 								elem = elem[l:]
 							} else {
@@ -2686,6 +3622,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/"
+								origElem := elem
 								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 									elem = elem[l:]
 								} else {
@@ -2697,6 +3634,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								}
 								switch elem[0] {
 								case 'h': // Prefix: "history"
+									origElem := elem
 									if l := len("history"); len(elem) >= l && elem[0:l] == "history" {
 										elem = elem[l:]
 									} else {
@@ -2718,6 +3656,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return
 										}
 									}
+
+									elem = origElem
 								}
 								// Param: "jetton_id"
 								// Match until "/"
@@ -2729,10 +3669,22 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								elem = elem[idx:]
 
 								if len(elem) == 0 {
-									break
+									switch method {
+									case "GET":
+										r.name = "GetAccountJettonBalance"
+										r.summary = ""
+										r.operationID = "getAccountJettonBalance"
+										r.pathPattern = "/v2/accounts/{account_id}/jettons/{jetton_id}"
+										r.args = args
+										r.count = 2
+										return r, true
+									default:
+										return
+									}
 								}
 								switch elem[0] {
 								case '/': // Prefix: "/history"
+									origElem := elem
 									if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
 										elem = elem[l:]
 									} else {
@@ -2754,9 +3706,41 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return
 										}
 									}
+
+									elem = origElem
+								}
+
+								elem = origElem
+							}
+
+							elem = origElem
+						case 'm': // Prefix: "multisigs"
+							origElem := elem
+							if l := len("multisigs"); len(elem) >= l && elem[0:l] == "multisigs" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								switch method {
+								case "GET":
+									// Leaf: GetAccountMultisigs
+									r.name = "GetAccountMultisigs"
+									r.summary = ""
+									r.operationID = "getAccountMultisigs"
+									r.pathPattern = "/v2/accounts/{account_id}/multisigs"
+									r.args = args
+									r.count = 1
+									return r, true
+								default:
+									return
 								}
 							}
+
+							elem = origElem
 						case 'n': // Prefix: "nfts"
+							origElem := elem
 							if l := len("nfts"); len(elem) >= l && elem[0:l] == "nfts" {
 								elem = elem[l:]
 							} else {
@@ -2779,6 +3763,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/history"
+								origElem := elem
 								if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
 									elem = elem[l:]
 								} else {
@@ -2800,8 +3785,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 'p': // Prefix: "publickey"
+							origElem := elem
 							if l := len("publickey"); len(elem) >= l && elem[0:l] == "publickey" {
 								elem = elem[l:]
 							} else {
@@ -2823,7 +3813,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 'r': // Prefix: "reindex"
+							origElem := elem
 							if l := len("reindex"); len(elem) >= l && elem[0:l] == "reindex" {
 								elem = elem[l:]
 							} else {
@@ -2845,7 +3838,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 's': // Prefix: "subscriptions"
+							origElem := elem
 							if l := len("subscriptions"); len(elem) >= l && elem[0:l] == "subscriptions" {
 								elem = elem[l:]
 							} else {
@@ -2867,7 +3863,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 't': // Prefix: "traces"
+							origElem := elem
 							if l := len("traces"); len(elem) >= l && elem[0:l] == "traces" {
 								elem = elem[l:]
 							} else {
@@ -2889,9 +3888,16 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'd': // Prefix: "ddress/"
+					origElem := elem
 					if l := len("ddress/"); len(elem) >= l && elem[0:l] == "ddress/" {
 						elem = elem[l:]
 					} else {
@@ -2912,6 +3918,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/parse"
+						origElem := elem
 						if l := len("/parse"); len(elem) >= l && elem[0:l] == "/parse" {
 							elem = elem[l:]
 						} else {
@@ -2933,9 +3940,16 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'b': // Prefix: "blockchain/"
+				origElem := elem
 				if l := len("blockchain/"); len(elem) >= l && elem[0:l] == "blockchain/" {
 					elem = elem[l:]
 				} else {
@@ -2947,6 +3961,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case 'a': // Prefix: "accounts/"
+					origElem := elem
 					if l := len("accounts/"); len(elem) >= l && elem[0:l] == "accounts/" {
 						elem = elem[l:]
 					} else {
@@ -2978,6 +3993,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/"
+						origElem := elem
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
@@ -2989,6 +4005,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case 'i': // Prefix: "inspect"
+							origElem := elem
 							if l := len("inspect"); len(elem) >= l && elem[0:l] == "inspect" {
 								elem = elem[l:]
 							} else {
@@ -3010,7 +4027,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 'm': // Prefix: "methods/"
+							origElem := elem
 							if l := len("methods/"); len(elem) >= l && elem[0:l] == "methods/" {
 								elem = elem[l:]
 							} else {
@@ -3037,7 +4057,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 't': // Prefix: "transactions"
+							origElem := elem
 							if l := len("transactions"); len(elem) >= l && elem[0:l] == "transactions" {
 								elem = elem[l:]
 							} else {
@@ -3059,9 +4082,16 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'b': // Prefix: "blocks/"
+					origElem := elem
 					if l := len("blocks/"); len(elem) >= l && elem[0:l] == "blocks/" {
 						elem = elem[l:]
 					} else {
@@ -3093,6 +4123,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/transactions"
+						origElem := elem
 						if l := len("/transactions"); len(elem) >= l && elem[0:l] == "/transactions" {
 							elem = elem[l:]
 						} else {
@@ -3114,8 +4145,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'c': // Prefix: "config"
+					origElem := elem
 					if l := len("config"); len(elem) >= l && elem[0:l] == "config" {
 						elem = elem[l:]
 					} else {
@@ -3138,6 +4174,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/raw"
+						origElem := elem
 						if l := len("/raw"); len(elem) >= l && elem[0:l] == "/raw" {
 							elem = elem[l:]
 						} else {
@@ -3159,8 +4196,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'm': // Prefix: "m"
+					origElem := elem
 					if l := len("m"); len(elem) >= l && elem[0:l] == "m" {
 						elem = elem[l:]
 					} else {
@@ -3172,6 +4214,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case 'a': // Prefix: "asterchain"
+						origElem := elem
 						if l := len("asterchain"); len(elem) >= l && elem[0:l] == "asterchain" {
 							elem = elem[l:]
 						} else {
@@ -3183,6 +4226,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case '-': // Prefix: "-head"
+							origElem := elem
 							if l := len("-head"); len(elem) >= l && elem[0:l] == "-head" {
 								elem = elem[l:]
 							} else {
@@ -3204,7 +4248,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case '/': // Prefix: "/"
+							origElem := elem
 							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
 							} else {
@@ -3225,6 +4272,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/"
+								origElem := elem
 								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 									elem = elem[l:]
 								} else {
@@ -3235,7 +4283,33 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									break
 								}
 								switch elem[0] {
+								case 'b': // Prefix: "blocks"
+									origElem := elem
+									if l := len("blocks"); len(elem) >= l && elem[0:l] == "blocks" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											// Leaf: GetBlockchainMasterchainBlocks
+											r.name = "GetBlockchainMasterchainBlocks"
+											r.summary = ""
+											r.operationID = "getBlockchainMasterchainBlocks"
+											r.pathPattern = "/v2/blockchain/masterchain/{masterchain_seqno}/blocks"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+
+									elem = origElem
 								case 'c': // Prefix: "config"
+									origElem := elem
 									if l := len("config"); len(elem) >= l && elem[0:l] == "config" {
 										elem = elem[l:]
 									} else {
@@ -3258,6 +4332,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									}
 									switch elem[0] {
 									case '/': // Prefix: "/raw"
+										origElem := elem
 										if l := len("/raw"); len(elem) >= l && elem[0:l] == "/raw" {
 											elem = elem[l:]
 										} else {
@@ -3279,8 +4354,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												return
 											}
 										}
+
+										elem = origElem
 									}
+
+									elem = origElem
 								case 's': // Prefix: "shards"
+									origElem := elem
 									if l := len("shards"); len(elem) >= l && elem[0:l] == "shards" {
 										elem = elem[l:]
 									} else {
@@ -3302,10 +4382,44 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return
 										}
 									}
+
+									elem = origElem
+								case 't': // Prefix: "transactions"
+									origElem := elem
+									if l := len("transactions"); len(elem) >= l && elem[0:l] == "transactions" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											// Leaf: GetBlockchainMasterchainTransactions
+											r.name = "GetBlockchainMasterchainTransactions"
+											r.summary = ""
+											r.operationID = "getBlockchainMasterchainTransactions"
+											r.pathPattern = "/v2/blockchain/masterchain/{masterchain_seqno}/transactions"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+
+									elem = origElem
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 'e': // Prefix: "essage"
+						origElem := elem
 						if l := len("essage"); len(elem) >= l && elem[0:l] == "essage" {
 							elem = elem[l:]
 						} else {
@@ -3328,6 +4442,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case 's': // Prefix: "s/"
+							origElem := elem
 							if l := len("s/"); len(elem) >= l && elem[0:l] == "s/" {
 								elem = elem[l:]
 							} else {
@@ -3348,6 +4463,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case '/': // Prefix: "/transaction"
+								origElem := elem
 								if l := len("/transaction"); len(elem) >= l && elem[0:l] == "/transaction" {
 									elem = elem[l:]
 								} else {
@@ -3369,10 +4485,44 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
+						}
+
+						elem = origElem
+					}
+
+					elem = origElem
+				case 'r': // Prefix: "reduced/blocks"
+					origElem := elem
+					if l := len("reduced/blocks"); len(elem) >= l && elem[0:l] == "reduced/blocks" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						switch method {
+						case "GET":
+							// Leaf: GetReducedBlockchainBlocks
+							r.name = "GetReducedBlockchainBlocks"
+							r.summary = ""
+							r.operationID = "getReducedBlockchainBlocks"
+							r.pathPattern = "/v2/blockchain/reduced/blocks"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
 						}
 					}
+
+					elem = origElem
 				case 't': // Prefix: "transactions/"
+					origElem := elem
 					if l := len("transactions/"); len(elem) >= l && elem[0:l] == "transactions/" {
 						elem = elem[l:]
 					} else {
@@ -3399,7 +4549,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				case 'v': // Prefix: "validators"
+					origElem := elem
 					if l := len("validators"); len(elem) >= l && elem[0:l] == "validators" {
 						elem = elem[l:]
 					} else {
@@ -3421,8 +4574,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'd': // Prefix: "dns/"
+				origElem := elem
 				if l := len("dns/"); len(elem) >= l && elem[0:l] == "dns/" {
 					elem = elem[l:]
 				} else {
@@ -3434,6 +4592,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case 'a': // Prefix: "auctions"
+					origElem := elem
 					if l := len("auctions"); len(elem) >= l && elem[0:l] == "auctions" {
 						elem = elem[l:]
 					} else {
@@ -3455,6 +4614,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
 				// Param: "domain_name"
 				// Match until "/"
@@ -3481,6 +4642,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/"
+					origElem := elem
 					if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 						elem = elem[l:]
 					} else {
@@ -3492,6 +4654,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case 'b': // Prefix: "bids"
+						origElem := elem
 						if l := len("bids"); len(elem) >= l && elem[0:l] == "bids" {
 							elem = elem[l:]
 						} else {
@@ -3513,7 +4676,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					case 'r': // Prefix: "resolve"
+						origElem := elem
 						if l := len("resolve"); len(elem) >= l && elem[0:l] == "resolve" {
 							elem = elem[l:]
 						} else {
@@ -3535,10 +4701,17 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
-			case 'e': // Prefix: "events/"
-				if l := len("events/"); len(elem) >= l && elem[0:l] == "events/" {
+
+				elem = origElem
+			case 'e': // Prefix: "e"
+				origElem := elem
+				if l := len("e"); len(elem) >= l && elem[0:l] == "e" {
 					elem = elem[l:]
 				} else {
 					break
@@ -3548,55 +4721,283 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
-				case 'e': // Prefix: "emulate"
-					if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
+				case 'v': // Prefix: "vents/"
+					origElem := elem
+					if l := len("vents/"); len(elem) >= l && elem[0:l] == "vents/" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
 					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case 'e': // Prefix: "emulate"
+						origElem := elem
+						if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "POST":
+								// Leaf: EmulateMessageToEvent
+								r.name = "EmulateMessageToEvent"
+								r.summary = ""
+								r.operationID = "emulateMessageToEvent"
+								r.pathPattern = "/v2/events/emulate"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+						elem = origElem
+					}
+					// Param: "event_id"
+					// Match until "/"
+					idx := strings.IndexByte(elem, '/')
+					if idx < 0 {
+						idx = len(elem)
+					}
+					args[0] = elem[:idx]
+					elem = elem[idx:]
+
+					if len(elem) == 0 {
 						switch method {
-						case "POST":
-							// Leaf: EmulateMessageToEvent
-							r.name = "EmulateMessageToEvent"
+						case "GET":
+							r.name = "GetEvent"
 							r.summary = ""
-							r.operationID = "emulateMessageToEvent"
-							r.pathPattern = "/v2/events/emulate"
+							r.operationID = "getEvent"
+							r.pathPattern = "/v2/events/{event_id}"
 							r.args = args
-							r.count = 0
+							r.count = 1
 							return r, true
 						default:
 							return
 						}
 					}
+					switch elem[0] {
+					case '/': // Prefix: "/jettons"
+						origElem := elem
+						if l := len("/jettons"); len(elem) >= l && elem[0:l] == "/jettons" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								// Leaf: GetJettonsEvents
+								r.name = "GetJettonsEvents"
+								r.summary = ""
+								r.operationID = "getJettonsEvents"
+								r.pathPattern = "/v2/events/{event_id}/jettons"
+								r.args = args
+								r.count = 1
+								return r, true
+							default:
+								return
+							}
+						}
+
+						elem = origElem
+					}
+
+					elem = origElem
+				case 'x': // Prefix: "xperimental/"
+					origElem := elem
+					if l := len("xperimental/"); len(elem) >= l && elem[0:l] == "xperimental/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case 'a': // Prefix: "accounts/"
+						origElem := elem
+						if l := len("accounts/"); len(elem) >= l && elem[0:l] == "accounts/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						// Param: "account_id"
+						// Match until "/"
+						idx := strings.IndexByte(elem, '/')
+						if idx < 0 {
+							idx = len(elem)
+						}
+						args[0] = elem[:idx]
+						elem = elem[idx:]
+
+						if len(elem) == 0 {
+							break
+						}
+						switch elem[0] {
+						case '/': // Prefix: "/inscriptions"
+							origElem := elem
+							if l := len("/inscriptions"); len(elem) >= l && elem[0:l] == "/inscriptions" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								switch method {
+								case "GET":
+									r.name = "GetAccountInscriptions"
+									r.summary = ""
+									r.operationID = "getAccountInscriptions"
+									r.pathPattern = "/v2/experimental/accounts/{account_id}/inscriptions"
+									r.args = args
+									r.count = 1
+									return r, true
+								default:
+									return
+								}
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/"
+								origElem := elem
+								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case 'h': // Prefix: "history"
+									origElem := elem
+									if l := len("history"); len(elem) >= l && elem[0:l] == "history" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											// Leaf: GetAccountInscriptionsHistory
+											r.name = "GetAccountInscriptionsHistory"
+											r.summary = ""
+											r.operationID = "getAccountInscriptionsHistory"
+											r.pathPattern = "/v2/experimental/accounts/{account_id}/inscriptions/history"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+
+									elem = origElem
+								}
+								// Param: "ticker"
+								// Match until "/"
+								idx := strings.IndexByte(elem, '/')
+								if idx < 0 {
+									idx = len(elem)
+								}
+								args[1] = elem[:idx]
+								elem = elem[idx:]
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case '/': // Prefix: "/history"
+									origElem := elem
+									if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											// Leaf: GetAccountInscriptionsHistoryByTicker
+											r.name = "GetAccountInscriptionsHistoryByTicker"
+											r.summary = ""
+											r.operationID = "getAccountInscriptionsHistoryByTicker"
+											r.pathPattern = "/v2/experimental/accounts/{account_id}/inscriptions/{ticker}/history"
+											r.args = args
+											r.count = 2
+											return r, true
+										default:
+											return
+										}
+									}
+
+									elem = origElem
+								}
+
+								elem = origElem
+							}
+
+							elem = origElem
+						}
+
+						elem = origElem
+					case 'i': // Prefix: "inscriptions/op-template"
+						origElem := elem
+						if l := len("inscriptions/op-template"); len(elem) >= l && elem[0:l] == "inscriptions/op-template" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								// Leaf: GetInscriptionOpTemplate
+								r.name = "GetInscriptionOpTemplate"
+								r.summary = ""
+								r.operationID = "getInscriptionOpTemplate"
+								r.pathPattern = "/v2/experimental/inscriptions/op-template"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+						elem = origElem
+					}
+
+					elem = origElem
 				}
-				// Param: "event_id"
-				// Match until "/"
-				idx := strings.IndexByte(elem, '/')
-				if idx < 0 {
-					idx = len(elem)
+
+				elem = origElem
+			case 'g': // Prefix: "gasless/"
+				origElem := elem
+				if l := len("gasless/"); len(elem) >= l && elem[0:l] == "gasless/" {
+					elem = elem[l:]
+				} else {
+					break
 				}
-				args[0] = elem[:idx]
-				elem = elem[idx:]
 
 				if len(elem) == 0 {
-					switch method {
-					case "GET":
-						r.name = "GetEvent"
-						r.summary = ""
-						r.operationID = "getEvent"
-						r.pathPattern = "/v2/events/{event_id}"
-						r.args = args
-						r.count = 1
-						return r, true
-					default:
-						return
-					}
+					break
 				}
 				switch elem[0] {
-				case '/': // Prefix: "/jettons"
-					if l := len("/jettons"); len(elem) >= l && elem[0:l] == "/jettons" {
+				case 'c': // Prefix: "config"
+					origElem := elem
+					if l := len("config"); len(elem) >= l && elem[0:l] == "config" {
 						elem = elem[l:]
 					} else {
 						break
@@ -3605,11 +5006,41 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					if len(elem) == 0 {
 						switch method {
 						case "GET":
-							// Leaf: GetJettonsEvents
-							r.name = "GetJettonsEvents"
+							// Leaf: GaslessConfig
+							r.name = "GaslessConfig"
 							r.summary = ""
-							r.operationID = "getJettonsEvents"
-							r.pathPattern = "/v2/events/{event_id}/jettons"
+							r.operationID = "gaslessConfig"
+							r.pathPattern = "/v2/gasless/config"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
+					elem = origElem
+				case 'e': // Prefix: "estimate/"
+					origElem := elem
+					if l := len("estimate/"); len(elem) >= l && elem[0:l] == "estimate/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					// Param: "master_id"
+					// Leaf parameter
+					args[0] = elem
+					elem = ""
+
+					if len(elem) == 0 {
+						switch method {
+						case "POST":
+							// Leaf: GaslessEstimate
+							r.name = "GaslessEstimate"
+							r.summary = ""
+							r.operationID = "gaslessEstimate"
+							r.pathPattern = "/v2/gasless/estimate/{master_id}"
 							r.args = args
 							r.count = 1
 							return r, true
@@ -3617,8 +5048,38 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
+				case 's': // Prefix: "send"
+					origElem := elem
+					if l := len("send"); len(elem) >= l && elem[0:l] == "send" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						switch method {
+						case "POST":
+							// Leaf: GaslessSend
+							r.name = "GaslessSend"
+							r.summary = ""
+							r.operationID = "gaslessSend"
+							r.pathPattern = "/v2/gasless/send"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'j': // Prefix: "jettons"
+				origElem := elem
 				if l := len("jettons"); len(elem) >= l && elem[0:l] == "jettons" {
 					elem = elem[l:]
 				} else {
@@ -3641,6 +5102,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/"
+					origElem := elem
 					if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 						elem = elem[l:]
 					} else {
@@ -3671,31 +5133,103 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 					}
 					switch elem[0] {
-					case '/': // Prefix: "/holders"
-						if l := len("/holders"); len(elem) >= l && elem[0:l] == "/holders" {
+					case '/': // Prefix: "/"
+						origElem := elem
+						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
 							break
 						}
 
 						if len(elem) == 0 {
-							switch method {
-							case "GET":
-								// Leaf: GetJettonHolders
-								r.name = "GetJettonHolders"
-								r.summary = ""
-								r.operationID = "getJettonHolders"
-								r.pathPattern = "/v2/jettons/{account_id}/holders"
-								r.args = args
-								r.count = 1
-								return r, true
-							default:
-								return
-							}
+							break
 						}
+						switch elem[0] {
+						case 'h': // Prefix: "holders"
+							origElem := elem
+							if l := len("holders"); len(elem) >= l && elem[0:l] == "holders" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								switch method {
+								case "GET":
+									// Leaf: GetJettonHolders
+									r.name = "GetJettonHolders"
+									r.summary = ""
+									r.operationID = "getJettonHolders"
+									r.pathPattern = "/v2/jettons/{account_id}/holders"
+									r.args = args
+									r.count = 1
+									return r, true
+								default:
+									return
+								}
+							}
+
+							elem = origElem
+						case 't': // Prefix: "transfer/"
+							origElem := elem
+							if l := len("transfer/"); len(elem) >= l && elem[0:l] == "transfer/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							// Param: "account_id"
+							// Match until "/"
+							idx := strings.IndexByte(elem, '/')
+							if idx < 0 {
+								idx = len(elem)
+							}
+							args[1] = elem[:idx]
+							elem = elem[idx:]
+
+							if len(elem) == 0 {
+								break
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/payload"
+								origElem := elem
+								if l := len("/payload"); len(elem) >= l && elem[0:l] == "/payload" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									switch method {
+									case "GET":
+										// Leaf: GetJettonTransferPayload
+										r.name = "GetJettonTransferPayload"
+										r.summary = ""
+										r.operationID = "getJettonTransferPayload"
+										r.pathPattern = "/v2/jettons/{jetton_id}/transfer/{account_id}/payload"
+										r.args = args
+										r.count = 2
+										return r, true
+									default:
+										return
+									}
+								}
+
+								elem = origElem
+							}
+
+							elem = origElem
+						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'l': // Prefix: "liteserver/"
+				origElem := elem
 				if l := len("liteserver/"); len(elem) >= l && elem[0:l] == "liteserver/" {
 					elem = elem[l:]
 				} else {
@@ -3707,6 +5241,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case 'g': // Prefix: "get_"
+					origElem := elem
 					if l := len("get_"); len(elem) >= l && elem[0:l] == "get_" {
 						elem = elem[l:]
 					} else {
@@ -3718,6 +5253,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case 'a': // Prefix: "a"
+						origElem := elem
 						if l := len("a"); len(elem) >= l && elem[0:l] == "a" {
 							elem = elem[l:]
 						} else {
@@ -3729,6 +5265,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case 'c': // Prefix: "ccount_state/"
+							origElem := elem
 							if l := len("ccount_state/"); len(elem) >= l && elem[0:l] == "ccount_state/" {
 								elem = elem[l:]
 							} else {
@@ -3755,7 +5292,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 'l': // Prefix: "ll_shards_info/"
+							origElem := elem
 							if l := len("ll_shards_info/"); len(elem) >= l && elem[0:l] == "ll_shards_info/" {
 								elem = elem[l:]
 							} else {
@@ -3782,8 +5322,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 'b': // Prefix: "block"
+						origElem := elem
 						if l := len("block"); len(elem) >= l && elem[0:l] == "block" {
 							elem = elem[l:]
 						} else {
@@ -3795,6 +5340,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case '/': // Prefix: "/"
+							origElem := elem
 							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
 							} else {
@@ -3821,7 +5367,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case '_': // Prefix: "_"
+							origElem := elem
 							if l := len("_"); len(elem) >= l && elem[0:l] == "_" {
 								elem = elem[l:]
 							} else {
@@ -3833,6 +5382,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case 'h': // Prefix: "header/"
+								origElem := elem
 								if l := len("header/"); len(elem) >= l && elem[0:l] == "header/" {
 									elem = elem[l:]
 								} else {
@@ -3859,7 +5409,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							case 'p': // Prefix: "proof"
+								origElem := elem
 								if l := len("proof"); len(elem) >= l && elem[0:l] == "proof" {
 									elem = elem[l:]
 								} else {
@@ -3881,9 +5434,16 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 'c': // Prefix: "config_all/"
+						origElem := elem
 						if l := len("config_all/"); len(elem) >= l && elem[0:l] == "config_all/" {
 							elem = elem[l:]
 						} else {
@@ -3910,7 +5470,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					case 'm': // Prefix: "masterchain_info"
+						origElem := elem
 						if l := len("masterchain_info"); len(elem) >= l && elem[0:l] == "masterchain_info" {
 							elem = elem[l:]
 						} else {
@@ -3933,6 +5496,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case '_': // Prefix: "_ext"
+							origElem := elem
 							if l := len("_ext"); len(elem) >= l && elem[0:l] == "_ext" {
 								elem = elem[l:]
 							} else {
@@ -3954,8 +5518,38 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
+					case 'o': // Prefix: "out_msg_queue_sizes"
+						origElem := elem
+						if l := len("out_msg_queue_sizes"); len(elem) >= l && elem[0:l] == "out_msg_queue_sizes" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								// Leaf: GetOutMsgQueueSizes
+								r.name = "GetOutMsgQueueSizes"
+								r.summary = ""
+								r.operationID = "getOutMsgQueueSizes"
+								r.pathPattern = "/v2/liteserver/get_out_msg_queue_sizes"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+						elem = origElem
 					case 's': // Prefix: "s"
+						origElem := elem
 						if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
 							elem = elem[l:]
 						} else {
@@ -3967,6 +5561,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case 'h': // Prefix: "hard_"
+							origElem := elem
 							if l := len("hard_"); len(elem) >= l && elem[0:l] == "hard_" {
 								elem = elem[l:]
 							} else {
@@ -3978,6 +5573,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 							switch elem[0] {
 							case 'b': // Prefix: "block_proof/"
+								origElem := elem
 								if l := len("block_proof/"); len(elem) >= l && elem[0:l] == "block_proof/" {
 									elem = elem[l:]
 								} else {
@@ -4004,7 +5600,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							case 'i': // Prefix: "info/"
+								origElem := elem
 								if l := len("info/"); len(elem) >= l && elem[0:l] == "info/" {
 									elem = elem[l:]
 								} else {
@@ -4031,8 +5630,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							}
+
+							elem = origElem
 						case 't': // Prefix: "tate/"
+							origElem := elem
 							if l := len("tate/"); len(elem) >= l && elem[0:l] == "tate/" {
 								elem = elem[l:]
 							} else {
@@ -4059,8 +5663,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					case 't': // Prefix: "t"
+						origElem := elem
 						if l := len("t"); len(elem) >= l && elem[0:l] == "t" {
 							elem = elem[l:]
 						} else {
@@ -4072,6 +5681,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case 'i': // Prefix: "ime"
+							origElem := elem
 							if l := len("ime"); len(elem) >= l && elem[0:l] == "ime" {
 								elem = elem[l:]
 							} else {
@@ -4093,7 +5703,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						case 'r': // Prefix: "ransactions/"
+							origElem := elem
 							if l := len("ransactions/"); len(elem) >= l && elem[0:l] == "ransactions/" {
 								elem = elem[l:]
 							} else {
@@ -4120,9 +5733,16 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'l': // Prefix: "list_block_transactions/"
+					origElem := elem
 					if l := len("list_block_transactions/"); len(elem) >= l && elem[0:l] == "list_block_transactions/" {
 						elem = elem[l:]
 					} else {
@@ -4149,7 +5769,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				case 's': // Prefix: "send_message"
+					origElem := elem
 					if l := len("send_message"); len(elem) >= l && elem[0:l] == "send_message" {
 						elem = elem[l:]
 					} else {
@@ -4171,30 +5794,83 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
-			case 'm': // Prefix: "message/decode"
-				if l := len("message/decode"); len(elem) >= l && elem[0:l] == "message/decode" {
+
+				elem = origElem
+			case 'm': // Prefix: "m"
+				origElem := elem
+				if l := len("m"); len(elem) >= l && elem[0:l] == "m" {
 					elem = elem[l:]
 				} else {
 					break
 				}
 
 				if len(elem) == 0 {
-					switch method {
-					case "POST":
-						// Leaf: DecodeMessage
-						r.name = "DecodeMessage"
-						r.summary = ""
-						r.operationID = "decodeMessage"
-						r.pathPattern = "/v2/message/decode"
-						r.args = args
-						r.count = 0
-						return r, true
-					default:
-						return
-					}
+					break
 				}
+				switch elem[0] {
+				case 'e': // Prefix: "essage/decode"
+					origElem := elem
+					if l := len("essage/decode"); len(elem) >= l && elem[0:l] == "essage/decode" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						switch method {
+						case "POST":
+							// Leaf: DecodeMessage
+							r.name = "DecodeMessage"
+							r.summary = ""
+							r.operationID = "decodeMessage"
+							r.pathPattern = "/v2/message/decode"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
+					elem = origElem
+				case 'u': // Prefix: "ultisig/"
+					origElem := elem
+					if l := len("ultisig/"); len(elem) >= l && elem[0:l] == "ultisig/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					// Param: "account_id"
+					// Leaf parameter
+					args[0] = elem
+					elem = ""
+
+					if len(elem) == 0 {
+						switch method {
+						case "GET":
+							// Leaf: GetMultisigAccount
+							r.name = "GetMultisigAccount"
+							r.summary = ""
+							r.operationID = "getMultisigAccount"
+							r.pathPattern = "/v2/multisig/{account_id}"
+							r.args = args
+							r.count = 1
+							return r, true
+						default:
+							return
+						}
+					}
+
+					elem = origElem
+				}
+
+				elem = origElem
 			case 'n': // Prefix: "nfts/"
+				origElem := elem
 				if l := len("nfts/"); len(elem) >= l && elem[0:l] == "nfts/" {
 					elem = elem[l:]
 				} else {
@@ -4206,6 +5882,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case '_': // Prefix: "_bulk"
+					origElem := elem
 					if l := len("_bulk"); len(elem) >= l && elem[0:l] == "_bulk" {
 						elem = elem[l:]
 					} else {
@@ -4227,7 +5904,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				case 'c': // Prefix: "collections"
+					origElem := elem
 					if l := len("collections"); len(elem) >= l && elem[0:l] == "collections" {
 						elem = elem[l:]
 					} else {
@@ -4250,6 +5930,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case '/': // Prefix: "/"
+						origElem := elem
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
 						} else {
@@ -4281,6 +5962,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 						switch elem[0] {
 						case '/': // Prefix: "/items"
+							origElem := elem
 							if l := len("/items"); len(elem) >= l && elem[0:l] == "/items" {
 								elem = elem[l:]
 							} else {
@@ -4302,8 +5984,14 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+
+							elem = origElem
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				}
 				// Param: "account_id"
 				// Match until "/"
@@ -4330,6 +6018,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/history"
+					origElem := elem
 					if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
 						elem = elem[l:]
 					} else {
@@ -4351,8 +6040,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'p': // Prefix: "pubkeys/"
+				origElem := elem
 				if l := len("pubkeys/"); len(elem) >= l && elem[0:l] == "pubkeys/" {
 					elem = elem[l:]
 				} else {
@@ -4373,6 +6067,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/wallets"
+					origElem := elem
 					if l := len("/wallets"); len(elem) >= l && elem[0:l] == "/wallets" {
 						elem = elem[l:]
 					} else {
@@ -4394,8 +6089,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'r': // Prefix: "rates"
+				origElem := elem
 				if l := len("rates"); len(elem) >= l && elem[0:l] == "rates" {
 					elem = elem[l:]
 				} else {
@@ -4417,30 +6117,76 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 				}
 				switch elem[0] {
-				case '/': // Prefix: "/chart"
-					if l := len("/chart"); len(elem) >= l && elem[0:l] == "/chart" {
+				case '/': // Prefix: "/"
+					origElem := elem
+					if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
 					if len(elem) == 0 {
-						switch method {
-						case "GET":
-							// Leaf: GetChartRates
-							r.name = "GetChartRates"
-							r.summary = ""
-							r.operationID = "getChartRates"
-							r.pathPattern = "/v2/rates/chart"
-							r.args = args
-							r.count = 0
-							return r, true
-						default:
-							return
-						}
+						break
 					}
+					switch elem[0] {
+					case 'c': // Prefix: "chart"
+						origElem := elem
+						if l := len("chart"); len(elem) >= l && elem[0:l] == "chart" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								// Leaf: GetChartRates
+								r.name = "GetChartRates"
+								r.summary = ""
+								r.operationID = "getChartRates"
+								r.pathPattern = "/v2/rates/chart"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+						elem = origElem
+					case 'm': // Prefix: "markets"
+						origElem := elem
+						if l := len("markets"); len(elem) >= l && elem[0:l] == "markets" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								// Leaf: GetMarketsRates
+								r.name = "GetMarketsRates"
+								r.summary = ""
+								r.operationID = "getMarketsRates"
+								r.pathPattern = "/v2/rates/markets"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+						elem = origElem
+					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 's': // Prefix: "st"
+				origElem := elem
 				if l := len("st"); len(elem) >= l && elem[0:l] == "st" {
 					elem = elem[l:]
 				} else {
@@ -4451,8 +6197,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
-				case 'a': // Prefix: "aking/"
-					if l := len("aking/"); len(elem) >= l && elem[0:l] == "aking/" {
+				case 'a': // Prefix: "a"
+					origElem := elem
+					if l := len("a"); len(elem) >= l && elem[0:l] == "a" {
 						elem = elem[l:]
 					} else {
 						break
@@ -4462,51 +6209,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						break
 					}
 					switch elem[0] {
-					case 'n': // Prefix: "nominator/"
-						if l := len("nominator/"); len(elem) >= l && elem[0:l] == "nominator/" {
-							elem = elem[l:]
-						} else {
-							break
-						}
-
-						// Param: "account_id"
-						// Match until "/"
-						idx := strings.IndexByte(elem, '/')
-						if idx < 0 {
-							idx = len(elem)
-						}
-						args[0] = elem[:idx]
-						elem = elem[idx:]
-
-						if len(elem) == 0 {
-							break
-						}
-						switch elem[0] {
-						case '/': // Prefix: "/pools"
-							if l := len("/pools"); len(elem) >= l && elem[0:l] == "/pools" {
-								elem = elem[l:]
-							} else {
-								break
-							}
-
-							if len(elem) == 0 {
-								switch method {
-								case "GET":
-									// Leaf: GetAccountNominatorsPools
-									r.name = "GetAccountNominatorsPools"
-									r.summary = ""
-									r.operationID = "getAccountNominatorsPools"
-									r.pathPattern = "/v2/staking/nominator/{account_id}/pools"
-									r.args = args
-									r.count = 1
-									return r, true
-								default:
-									return
-								}
-							}
-						}
-					case 'p': // Prefix: "pool"
-						if l := len("pool"); len(elem) >= l && elem[0:l] == "pool" {
+					case 'k': // Prefix: "king/"
+						origElem := elem
+						if l := len("king/"); len(elem) >= l && elem[0:l] == "king/" {
 							elem = elem[l:]
 						} else {
 							break
@@ -4516,8 +6221,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							break
 						}
 						switch elem[0] {
-						case '/': // Prefix: "/"
-							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+						case 'n': // Prefix: "nominator/"
+							origElem := elem
+							if l := len("nominator/"); len(elem) >= l && elem[0:l] == "nominator/" {
 								elem = elem[l:]
 							} else {
 								break
@@ -4533,22 +6239,12 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							elem = elem[idx:]
 
 							if len(elem) == 0 {
-								switch method {
-								case "GET":
-									r.name = "GetStakingPoolInfo"
-									r.summary = ""
-									r.operationID = "getStakingPoolInfo"
-									r.pathPattern = "/v2/staking/pool/{account_id}"
-									r.args = args
-									r.count = 1
-									return r, true
-								default:
-									return
-								}
+								break
 							}
 							switch elem[0] {
-							case '/': // Prefix: "/history"
-								if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
+							case '/': // Prefix: "/pools"
+								origElem := elem
+								if l := len("/pools"); len(elem) >= l && elem[0:l] == "/pools" {
 									elem = elem[l:]
 								} else {
 									break
@@ -4557,11 +6253,11 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								if len(elem) == 0 {
 									switch method {
 									case "GET":
-										// Leaf: GetStakingPoolHistory
-										r.name = "GetStakingPoolHistory"
+										// Leaf: GetAccountNominatorsPools
+										r.name = "GetAccountNominatorsPools"
 										r.summary = ""
-										r.operationID = "getStakingPoolHistory"
-										r.pathPattern = "/v2/staking/pool/{account_id}/history"
+										r.operationID = "getAccountNominatorsPools"
+										r.pathPattern = "/v2/staking/nominator/{account_id}/pools"
 										r.args = args
 										r.count = 1
 										return r, true
@@ -4569,32 +6265,144 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return
 									}
 								}
+
+								elem = origElem
 							}
-						case 's': // Prefix: "s"
-							if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
+
+							elem = origElem
+						case 'p': // Prefix: "pool"
+							origElem := elem
+							if l := len("pool"); len(elem) >= l && elem[0:l] == "pool" {
 								elem = elem[l:]
 							} else {
 								break
 							}
 
 							if len(elem) == 0 {
-								switch method {
-								case "GET":
-									// Leaf: GetStakingPools
-									r.name = "GetStakingPools"
-									r.summary = ""
-									r.operationID = "getStakingPools"
-									r.pathPattern = "/v2/staking/pools"
-									r.args = args
-									r.count = 0
-									return r, true
-								default:
-									return
+								break
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/"
+								origElem := elem
+								if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+									elem = elem[l:]
+								} else {
+									break
 								}
+
+								// Param: "account_id"
+								// Match until "/"
+								idx := strings.IndexByte(elem, '/')
+								if idx < 0 {
+									idx = len(elem)
+								}
+								args[0] = elem[:idx]
+								elem = elem[idx:]
+
+								if len(elem) == 0 {
+									switch method {
+									case "GET":
+										r.name = "GetStakingPoolInfo"
+										r.summary = ""
+										r.operationID = "getStakingPoolInfo"
+										r.pathPattern = "/v2/staking/pool/{account_id}"
+										r.args = args
+										r.count = 1
+										return r, true
+									default:
+										return
+									}
+								}
+								switch elem[0] {
+								case '/': // Prefix: "/history"
+									origElem := elem
+									if l := len("/history"); len(elem) >= l && elem[0:l] == "/history" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										switch method {
+										case "GET":
+											// Leaf: GetStakingPoolHistory
+											r.name = "GetStakingPoolHistory"
+											r.summary = ""
+											r.operationID = "getStakingPoolHistory"
+											r.pathPattern = "/v2/staking/pool/{account_id}/history"
+											r.args = args
+											r.count = 1
+											return r, true
+										default:
+											return
+										}
+									}
+
+									elem = origElem
+								}
+
+								elem = origElem
+							case 's': // Prefix: "s"
+								origElem := elem
+								if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									switch method {
+									case "GET":
+										// Leaf: GetStakingPools
+										r.name = "GetStakingPools"
+										r.summary = ""
+										r.operationID = "getStakingPools"
+										r.pathPattern = "/v2/staking/pools"
+										r.args = args
+										r.count = 0
+										return r, true
+									default:
+										return
+									}
+								}
+
+								elem = origElem
+							}
+
+							elem = origElem
+						}
+
+						elem = origElem
+					case 't': // Prefix: "tus"
+						origElem := elem
+						if l := len("tus"); len(elem) >= l && elem[0:l] == "tus" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								// Leaf: Status
+								r.name = "Status"
+								r.summary = ""
+								r.operationID = "status"
+								r.pathPattern = "/v2/status"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
 							}
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'o': // Prefix: "orage/providers"
+					origElem := elem
 					if l := len("orage/providers"); len(elem) >= l && elem[0:l] == "orage/providers" {
 						elem = elem[l:]
 					} else {
@@ -4616,8 +6424,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 't': // Prefix: "t"
+				origElem := elem
 				if l := len("t"); len(elem) >= l && elem[0:l] == "t" {
 					elem = elem[l:]
 				} else {
@@ -4629,6 +6442,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case 'o': // Prefix: "onconnect/"
+					origElem := elem
 					if l := len("onconnect/"); len(elem) >= l && elem[0:l] == "onconnect/" {
 						elem = elem[l:]
 					} else {
@@ -4640,6 +6454,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case 'p': // Prefix: "payload"
+						origElem := elem
 						if l := len("payload"); len(elem) >= l && elem[0:l] == "payload" {
 							elem = elem[l:]
 						} else {
@@ -4661,7 +6476,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					case 's': // Prefix: "stateinit"
+						origElem := elem
 						if l := len("stateinit"); len(elem) >= l && elem[0:l] == "stateinit" {
 							elem = elem[l:]
 						} else {
@@ -4683,8 +6501,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
+
+					elem = origElem
 				case 'r': // Prefix: "races/"
+					origElem := elem
 					if l := len("races/"); len(elem) >= l && elem[0:l] == "races/" {
 						elem = elem[l:]
 					} else {
@@ -4696,6 +6519,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 					switch elem[0] {
 					case 'e': // Prefix: "emulate"
+						origElem := elem
 						if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
 							elem = elem[l:]
 						} else {
@@ -4717,6 +6541,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return
 							}
 						}
+
+						elem = origElem
 					}
 					// Param: "trace_id"
 					// Leaf parameter
@@ -4738,8 +6564,13 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			case 'w': // Prefix: "wallet/"
+				origElem := elem
 				if l := len("wallet/"); len(elem) >= l && elem[0:l] == "wallet/" {
 					elem = elem[l:]
 				} else {
@@ -4751,6 +6582,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case 'a': // Prefix: "auth/proof"
+					origElem := elem
 					if l := len("auth/proof"); len(elem) >= l && elem[0:l] == "auth/proof" {
 						elem = elem[l:]
 					} else {
@@ -4772,7 +6604,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				case 'b': // Prefix: "backup"
+					origElem := elem
 					if l := len("backup"); len(elem) >= l && elem[0:l] == "backup" {
 						elem = elem[l:]
 					} else {
@@ -4803,7 +6638,10 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				case 'e': // Prefix: "emulate"
+					origElem := elem
 					if l := len("emulate"); len(elem) >= l && elem[0:l] == "emulate" {
 						elem = elem[l:]
 					} else {
@@ -4825,6 +6663,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
 				// Param: "account_id"
 				// Match until "/"
@@ -4840,6 +6680,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 				switch elem[0] {
 				case '/': // Prefix: "/seqno"
+					origElem := elem
 					if l := len("/seqno"); len(elem) >= l && elem[0:l] == "/seqno" {
 						elem = elem[l:]
 					} else {
@@ -4861,8 +6702,14 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return
 						}
 					}
+
+					elem = origElem
 				}
+
+				elem = origElem
 			}
+
+			elem = origElem
 		}
 	}
 	return r, false

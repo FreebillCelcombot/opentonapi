@@ -10,25 +10,30 @@
          "Refund": null
        },
        "Success": true,
-       "Type": "NftItemTransfer"
+       "Type": "NftItemTransfer",
+       "BaseTransactions": [
+         "18122fb128076d62f3ad1b45619ac929eb308d757690a6ab9832d977e8214859",
+         "648b9fb6f0781778b5128efcffd306545695e019795ca35e4a7ff981c544f0ea",
+         "2da968914cff46edf47b3b385638a356384c8c4c0218ed3698e6391f99d770d3"
+       ]
      }
    ],
    "Accounts": [
      {
        "Account": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325acb",
-       "Ton": 10000000,
+       "Ton": 9008789,
        "Fee": 991211,
        "Jettons": null
      },
      {
        "Account": "0:49a43c76745b520241ebf00301e1bcb729e38dff9180d1f0bfac16245a58c52e",
-       "Ton": -19549800,
+       "Ton": -26679802,
        "Fee": 7130002,
        "Jettons": null
      },
      {
        "Account": "0:513828e5a7a6523625195da4490ef08ee0e0327a4c328fac06935ebcc48294fd",
-       "Ton": 9549800,
+       "Ton": -2107657,
        "Fee": 11657457,
        "Jettons": null
      }

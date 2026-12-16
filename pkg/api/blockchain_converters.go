@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"sort"
 
+	"github.com/tonkeeper/tongo/abi"
 	"github.com/tonkeeper/tongo/tlb"
 	"github.com/tonkeeper/tongo/ton"
 	"go.uber.org/zap"
@@ -48,6 +50,9 @@ func convertValueFlow(collection core.CurrencyCollection) oas.BlockCurrencyColle
 			Value: c.Value,
 		})
 	}
+	sort.Slice(res.Other, func(i, j int) bool {
+		return res.Other[i].ID < res.Other[j].ID
+	})
 	return res
 }
 func convertBlockHeader(b core.BlockHeader) oas.BlockchainBlock {
@@ -76,6 +81,7 @@ func convertBlockHeader(b core.BlockHeader) oas.BlockchainBlock {
 		OutMsgDescrLength: int64(b.BlockExtra.OutMsgDescrLength),
 		RandSeed:          fmt.Sprintf("%x", b.BlockExtra.RandSeed),
 		CreatedBy:         fmt.Sprintf("%x", b.BlockExtra.CreatedBy),
+		TxQuantity:        b.TxQuantity,
 		ValueFlow: oas.BlockValueFlow{
 			FromPrevBlk:   convertValueFlow(b.ValueFlow.FromPrevBlk),
 			ToNextBlk:     convertValueFlow(b.ValueFlow.ToNextBlk),
@@ -104,7 +110,27 @@ func convertBlockHeader(b core.BlockHeader) oas.BlockchainBlock {
 	return res
 }
 
-func convertTransaction(t core.Transaction, book addressBook) oas.Transaction {
+func convertReducedBlock(block core.ReducedBlock) oas.ReducedBlock {
+	converted := oas.ReducedBlock{
+		WorkchainID: block.Workchain,
+		Shard:       fmt.Sprintf("%016x", block.Shard),
+		Seqno:       int32(block.Seqno),
+		Utime:       block.Utime,
+		TxQuantity:  block.TxQuantity,
+	}
+	if block.MasterRef != nil {
+		converted.MasterRef.SetTo(block.MasterRef.String())
+	}
+	for _, s := range block.ShardsBlocks {
+		converted.ShardsBlocks = append(converted.ShardsBlocks, s.String())
+	}
+	for _, s := range block.ParentBlocks {
+		converted.Parent = append(converted.Parent, s.String())
+	}
+	return converted
+}
+
+func convertTransaction(t core.Transaction, accountInterfaces []abi.ContractInterface, book addressBook) oas.Transaction {
 	tx := oas.Transaction{
 		Hash:            t.Hash.Hex(),
 		Lt:              int64(t.Lt),
@@ -114,12 +140,14 @@ func convertTransaction(t core.Transaction, book addressBook) oas.Transaction {
 		OrigStatus:      oas.AccountStatus(t.OrigStatus),
 		EndStatus:       oas.AccountStatus(t.EndStatus),
 		TotalFees:       t.TotalFee,
+		EndBalance:      t.EndBalance,
 		TransactionType: oas.TransactionType(t.Type),
 		StateUpdateOld:  t.StateHashUpdate.OldHash.Hex(),
 		StateUpdateNew:  t.StateHashUpdate.NewHash.Hex(),
 		Block:           t.BlockID.String(),
 		Aborted:         t.Aborted,
 		Destroyed:       t.Destroyed,
+		Raw:             hex.EncodeToString(t.Raw),
 	}
 	if t.PrevTransLt != 0 {
 		tx.PrevTransLt.Value = int64(t.PrevTransLt)
@@ -133,13 +161,18 @@ func convertTransaction(t core.Transaction, book addressBook) oas.Transaction {
 	for _, m := range t.OutMsgs {
 		tx.OutMsgs = append(tx.OutMsgs, convertMessage(m, book))
 	}
+	sort.Slice(tx.OutMsgs, func(i, j int) bool {
+		return tx.OutMsgs[i].CreatedLt < tx.OutMsgs[j].CreatedLt
+	})
 	if t.ActionPhase != nil {
 		phase := oas.ActionPhase{
-			Success:        t.ActionPhase.Success,
-			TotalActions:   int32(t.ActionPhase.TotalActions),
-			SkippedActions: int32(t.ActionPhase.SkippedActions),
-			FwdFees:        int64(t.ActionPhase.FwdFees),
-			TotalFees:      int64(t.ActionPhase.TotalFees),
+			Success:               t.ActionPhase.Success,
+			ResultCode:            t.ActionPhase.ResultCode,
+			TotalActions:          int32(t.ActionPhase.TotalActions),
+			SkippedActions:        int32(t.ActionPhase.SkippedActions),
+			FwdFees:               int64(t.ActionPhase.FwdFees),
+			TotalFees:             int64(t.ActionPhase.TotalFees),
+			ResultCodeDescription: g.Opt(convertActionPhaseResultCode(t.ActionPhase.ResultCode)),
 		}
 		tx.ActionPhase = oas.NewOptActionPhase(phase)
 	}
@@ -163,8 +196,9 @@ func convertTransaction(t core.Transaction, book addressBook) oas.Transaction {
 			phase.Success = oas.NewOptBool(t.ComputePhase.Success)
 			phase.GasFees = oas.NewOptInt64(int64(t.ComputePhase.GasFees))
 			phase.GasUsed = oas.NewOptInt64(t.ComputePhase.GasUsed.Int64())
-			phase.VMSteps = oas.NewOptUint32(t.ComputePhase.VmSteps)
+			phase.VMSteps = oas.NewOptInt32(int32(t.ComputePhase.VmSteps))
 			phase.ExitCode = oas.NewOptInt32(t.ComputePhase.ExitCode)
+			phase.ExitCodeDescription = g.Opt(abi.GetContractError(accountInterfaces, t.ComputePhase.ExitCode))
 		}
 		tx.ComputePhase = oas.NewOptComputePhase(phase)
 	}
@@ -181,19 +215,37 @@ func convertTransaction(t core.Transaction, book addressBook) oas.Transaction {
 	return tx
 }
 
+func convertMsgType(msgType core.MsgType) oas.MessageMsgType {
+	switch msgType {
+	case core.ExtInMsg:
+		return oas.MessageMsgTypeExtInMsg
+	case core.ExtOutMsg:
+		return oas.MessageMsgTypeExtOutMsg
+	default:
+		return oas.MessageMsgTypeIntMsg
+	}
+}
+
 func convertMessage(m core.Message, book addressBook) oas.Message {
 	msg := oas.Message{
-		CreatedLt:   int64(m.CreatedLt),
-		IhrDisabled: m.IhrDisabled,
-		Bounce:      m.Bounce,
-		Bounced:     m.Bounced,
-		Value:       m.Value,
-		FwdFee:      m.FwdFee,
-		IhrFee:      m.IhrFee,
-		Destination: convertOptAccountAddress(m.Destination, book),
-		Source:      convertOptAccountAddress(m.Source, book),
-		ImportFee:   m.ImportFee,
-		CreatedAt:   int64(m.CreatedAt),
+		MsgType:       convertMsgType(m.MsgType),
+		CreatedLt:     int64(m.CreatedLt),
+		IhrDisabled:   m.IhrDisabled,
+		Bounce:        m.Bounce,
+		Bounced:       m.Bounced,
+		Value:         m.Value,
+		FwdFee:        m.FwdFee,
+		IhrFee:        m.IhrFee,
+		Destination:   convertOptAccountAddress(m.Destination, book),
+		Source:        convertOptAccountAddress(m.Source, book),
+		ImportFee:     m.ImportFee,
+		CreatedAt:     int64(m.CreatedAt),
+		OpCode:        oas.OptString{},
+		Init:          oas.OptStateInit{},
+		RawBody:       oas.OptString{},
+		DecodedOpName: oas.OptString{},
+		DecodedBody:   nil,
+		Hash:          m.Hash.Hex(),
 	}
 	if len(m.Body) != 0 {
 		msg.RawBody.SetTo(hex.EncodeToString(m.Body))
@@ -202,8 +254,13 @@ func convertMessage(m core.Message, book addressBook) oas.Message {
 		msg.OpCode = oas.NewOptString("0x" + hex.EncodeToString(binary.BigEndian.AppendUint32(nil, *m.OpCode)))
 	}
 	if len(m.Init) != 0 {
+		interfaces := make([]string, len(m.InitInterfaces))
+		for i, iface := range m.InitInterfaces {
+			interfaces[i] = iface.String()
+		}
 		msg.Init.SetTo(oas.StateInit{
-			Boc: hex.EncodeToString(m.Init),
+			Boc:        hex.EncodeToString(m.Init),
+			Interfaces: interfaces,
 		})
 	}
 	if m.DecodedBody != nil {
@@ -218,7 +275,7 @@ func convertMessage(m core.Message, book addressBook) oas.Message {
 func convertConfig(logger *zap.Logger, cfg tlb.ConfigParams) (*oas.BlockchainConfig, error) {
 	// TODO: configParam39
 	var config oas.BlockchainConfig
-	blockchainConfig, err := ton.ConvertBlockchainConfig(cfg)
+	blockchainConfig, err := ton.ConvertBlockchainConfigStrict(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -800,7 +857,7 @@ func convertValidatorSet(set tlb.ValidatorsSet) oas.OptValidatorsSet {
 		l = set.Validators.List.Values()
 	} else {
 		l = set.ValidatorsExt.List.Values()
-		s.TotalWeight = oas.NewOptInt64(int64(set.ValidatorsExt.TotalWeight))
+		s.TotalWeight = oas.NewOptString(fmt.Sprintf("%d", int64(set.ValidatorsExt.TotalWeight)))
 	}
 	for _, d := range l {
 		item := oas.ValidatorsSetListItem{
@@ -816,4 +873,23 @@ func convertValidatorSet(set tlb.ValidatorsSet) oas.OptValidatorsSet {
 		s.List = append(s.List, item)
 	}
 	return oas.NewOptValidatorsSet(s)
+}
+
+func convertActionPhaseResultCode(code int32) *string {
+	resultCodes := map[int32]string{
+		32:  "Invalid action list format",
+		-32: "Method ID not found",
+		33:  "Action list too long",
+		34:  "Unsupported action",
+		35:  "Invalid Source address",
+		36:  "Invalid Destination address",
+		37:  "Insufficient TON",
+		38:  "Insufficient extra-currencies",
+		40:  "Insufficient funds",
+		43:  "Maximum cells/tree depth exceeded",
+	}
+	if msg, ok := resultCodes[code]; ok {
+		return &msg
+	}
+	return nil
 }

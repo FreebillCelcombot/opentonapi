@@ -8,19 +8,22 @@
          "Implementation": "tf"
        },
        "Success": true,
-       "Type": "DepositStake"
+       "Type": "DepositStake",
+       "BaseTransactions": [
+         "1e941df6eff142f1b6e11d984e695ff90a1b975e73640f4b3a9781f5fd6a5d71"
+       ]
      }
    ],
    "Accounts": [
      {
        "Account": "-1:cc929d06da6e1b07de776d18cc75b1e2b36800d13958fd3ce585df044ed163d4",
-       "Ton": 10001000000000,
+       "Ton": 10000888615533,
        "Fee": 111384467,
        "Jettons": null
      },
      {
        "Account": "0:d0a9dc6bb3bfcce8c99dcfb025b36f550784e4f6a62c80a839b81601a202950d",
-       "Ton": -10001000000000,
+       "Ton": -10001014881798,
        "Fee": 14881798,
        "Jettons": null
      }

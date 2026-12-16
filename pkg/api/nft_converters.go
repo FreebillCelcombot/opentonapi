@@ -3,8 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/tonkeeper/opentonapi/internal/g"
 	"github.com/tonkeeper/opentonapi/pkg/bath"
@@ -17,8 +17,8 @@ import (
 	"github.com/tonkeeper/opentonapi/pkg/references"
 )
 
-func convertNFT(ctx context.Context, item core.NftItem, book addressBook, metaCache metadataCache) oas.NftItem {
-	i := oas.NftItem{
+func (h *Handler) convertNFT(ctx context.Context, item core.NftItem, book addressBook, metaCache metadataCache) oas.NftItem {
+	nftItem := oas.NftItem{
 		Address:  item.Address.ToRaw(),
 		Index:    item.Index.BigInt().Int64(),
 		Owner:    convertOptAccountAddress(item.OwnerAddress, book),
@@ -29,130 +29,119 @@ func convertNFT(ctx context.Context, item core.NftItem, book addressBook, metaCa
 	if item.Sale != nil {
 		tokenName := "TON"
 		if item.Sale.Price.Token != nil {
-			m, _ := metaCache.getJettonMeta(ctx, *item.Sale.Price.Token)
-			tokenName = m.Name
+			meta, _ := metaCache.getJettonMeta(ctx, *item.Sale.Price.Token)
+			tokenName = meta.Name
 			if tokenName == "" {
 				tokenName = UnknownJettonName
 			}
 		}
-		i.SetSale(oas.OptSale{
-			Value: oas.Sale{
-				Address: item.Sale.Contract.ToRaw(),
-				Market:  convertAccountAddress(item.Sale.Marketplace, book),
-				Owner:   convertOptAccountAddress(item.Sale.Seller, book),
-				Price: oas.Price{
-					Value:     fmt.Sprintf("%v", item.Sale.Price.Amount),
-					TokenName: tokenName,
-				},
+		nftItem.SetSale(oas.NewOptSale(oas.Sale{
+			Address: item.Sale.Contract.ToRaw(),
+			Market:  convertAccountAddress(item.Sale.Marketplace, book),
+			Owner:   convertOptAccountAddress(item.Sale.Seller, book),
+			Price: oas.Price{
+				Value:     fmt.Sprintf("%v", item.Sale.Price.Amount),
+				TokenName: tokenName,
 			},
-			Set: true,
-		})
+		}))
 	}
-	var image string
+	var image, description string
 	if item.CollectionAddress != nil {
-		if cc, prs := book.GetCollectionInfoByAddress(*item.CollectionAddress); prs {
-			for _, a := range cc.Approvers {
-				i.ApprovedBy = append(i.ApprovedBy, a)
-			}
-		}
 		cInfo, _ := metaCache.getCollectionMeta(ctx, *item.CollectionAddress)
-
-		// TODO: REMOVE, FAST HACK
-		if strings.Contains(cInfo.Description, "ton-staker.com") {
-			cInfo.Description = "SCAM"
+		if cc, prs := book.GetCollectionInfoByAddress(*item.CollectionAddress); prs {
+			nftItem.ApprovedBy = append(nftItem.ApprovedBy, cc.Approvers...)
 		}
-
-		i.Collection.SetTo(oas.NftItemCollection{
+		nftItem.Collection.SetTo(oas.NftItemCollection{
 			Address:     item.CollectionAddress.ToRaw(),
 			Name:        cInfo.Name,
 			Description: cInfo.Description,
 		})
 		if *item.CollectionAddress == references.RootDotTon && item.DNS != nil && item.Verified {
 			image = "https://cache.tonapi.io/dns/preview/" + *item.DNS + ".png"
-			i.Metadata["name"] = []byte(fmt.Sprintf(`"%v"`, *item.DNS))
+			nftItem.Metadata["name"] = []byte(fmt.Sprintf(`"%v"`, *item.DNS))
+			buttons, _ := json.Marshal([]map[string]string{{
+				"label": "Manage",
+				"uri":   fmt.Sprintf("https://dns.tonkeeper.com/manage?v=%v", item.Address.ToRaw())},
+			})
+			nftItem.Metadata["buttons"] = buttons
 		}
 	}
-
 	if item.Metadata != nil {
 		if imageI, prs := item.Metadata["image"]; prs {
 			image, _ = imageI.(string)
 		}
-		// TODO: REMOVE, FAST HACK
-		if description, ok := item.Metadata["description"]; ok {
-			if value, ok := description.(string); ok && strings.Contains(value, "ton-staker.com") {
-				i.Metadata["description"] = []byte(`"SCAM"`)
-			}
+		if descriptionI, prs := item.Metadata["description"]; prs {
+			description, _ = descriptionI.(string)
 		}
+	}
+	if len(nftItem.ApprovedBy) > 0 && nftItem.Verified {
+		nftItem.Trust = oas.TrustType(core.TrustWhitelist)
+	} else {
+		nftItem.Trust = oas.TrustType(h.spamFilter.NftTrust(item.Address, item.CollectionAddress, description, image))
 	}
 	if image == "" {
 		image = references.Placeholder
 	}
 	for _, size := range []int{5, 100, 500, 1500} {
 		url := imgGenerator.DefaultGenerator.GenerateImageUrl(image, size, size)
-		i.Previews = append(i.Previews, oas.ImagePreview{
+		nftItem.Previews = append(nftItem.Previews, oas.ImagePreview{
 			Resolution: fmt.Sprintf("%vx%v", size, size),
 			URL:        url,
 		})
 	}
-	return i
+
+	return nftItem
 }
 
 func convertNftCollection(collection core.NftCollection, book addressBook) oas.NftCollection {
-	c := oas.NftCollection{
+	nftCollection := oas.NftCollection{
 		Address:              collection.Address.ToRaw(),
 		NextItemIndex:        int64(collection.NextItemIndex),
 		RawCollectionContent: fmt.Sprintf("%x", collection.CollectionContent[:]),
 		Owner:                convertOptAccountAddress(collection.OwnerAddress, book),
 	}
 	if len(collection.Metadata) == 0 {
-		return c
+		return nftCollection
 	}
-	metadata := map[string]jx.Raw{}
+	metadata := make(map[string]jx.Raw)
 	image := references.Placeholder
 	for k, v := range collection.Metadata {
-		// TODO: REMOVE, FAST HACK
-		if k == "description" {
-			if value, ok := v.(string); ok && strings.Contains(value, "ton-staker.com") {
-				v = "SCAM"
-			}
-		}
-
-		var err error
 		if k == "image" {
-			if i, ok := v.(string); ok && i != "" {
-				image = i
+			if img, ok := v.(string); ok && img != "" {
+				image = img
 			}
 		}
-		metadata[k], err = json.Marshal(v)
-		if err != nil {
-			continue
+		if raw, err := json.Marshal(v); err == nil {
+			metadata[k] = raw
 		}
 	}
 	if known, ok := book.GetCollectionInfoByAddress(collection.Address); ok {
-		for _, a := range known.Approvers {
-			c.ApprovedBy = append(c.ApprovedBy, a)
-		}
+		nftCollection.ApprovedBy = append(nftCollection.ApprovedBy, known.Approvers...)
 	}
-	c.Metadata.SetTo(metadata)
+	nftCollection.Metadata.SetTo(metadata)
 	for _, size := range []int{5, 100, 500, 1500} {
 		url := imgGenerator.DefaultGenerator.GenerateImageUrl(image, size, size)
-		c.Previews = append(c.Previews, oas.ImagePreview{
+		nftCollection.Previews = append(nftCollection.Previews, oas.ImagePreview{
 			Resolution: fmt.Sprintf("%vx%v", size, size),
 			URL:        url,
 		})
 	}
-	return c
+	return nftCollection
 }
 
 func (h *Handler) convertNftHistory(ctx context.Context, account tongo.AccountID, traceIDs []tongo.Bits256, acceptLanguage oas.OptString) ([]oas.AccountEvent, int64, error) {
 	var lastLT uint64
-	events := []oas.AccountEvent{}
+	events := make([]oas.AccountEvent, 0, len(traceIDs))
 	for _, traceID := range traceIDs {
 		trace, err := h.storage.GetTrace(ctx, traceID)
 		if err != nil {
+			if errors.Is(err, core.ErrTraceIsTooLong) {
+				// we ignore this for now, because we believe that this case is extremely rare.
+				continue
+			}
 			return nil, 0, err
 		}
-		result, err := bath.FindActions(ctx, trace, bath.WithInformationSource(h.storage), bath.WithStraws(bath.NFTStraws))
+		actions, err := bath.FindActions(ctx, trace, bath.WithInformationSource(h.storage), bath.WithStraws(bath.NFTStraws))
 		if err != nil {
 			return nil, 0, err
 		}
@@ -164,24 +153,21 @@ func (h *Handler) convertNftHistory(ctx context.Context, account tongo.AccountID
 			Lt:         int64(trace.Lt),
 			InProgress: trace.InProgress(),
 		}
-		for _, action := range result.Actions {
+		for _, action := range actions.Actions {
 			if action.Type != bath.NftItemTransfer {
 				continue
 			}
-			convertedAction, spamDetected, err := h.convertAction(ctx, &account, action, acceptLanguage)
+			convertedAction, err := h.convertAction(ctx, &account, action, acceptLanguage)
 			if err != nil {
 				return nil, 0, err
 			}
-			if !event.IsScam && spamDetected {
-				event.IsScam = true
-			}
 			event.Actions = append(event.Actions, convertedAction)
 		}
-		if len(event.Actions) == 0 {
-			continue
+		event.IsScam = h.spamFilter.CheckActions(event.Actions, &account)
+		if len(event.Actions) > 0 {
+			events = append(events, event)
+			lastLT = trace.Lt
 		}
-		events = append(events, event)
-		lastLT = trace.Lt
 	}
 
 	return events, int64(lastLT), nil

@@ -103,6 +103,33 @@ func (UnimplementedHandler) ExecGetMethodForBlockchainAccount(ctx context.Contex
 	return r, ht.ErrNotImplemented
 }
 
+// GaslessConfig implements gaslessConfig operation.
+//
+// Returns configuration of gasless transfers.
+//
+// GET /v2/gasless/config
+func (UnimplementedHandler) GaslessConfig(ctx context.Context) (r *GaslessConfig, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GaslessEstimate implements gaslessEstimate operation.
+//
+// Estimates the cost of the given messages and returns a payload to sign.
+//
+// POST /v2/gasless/estimate/{master_id}
+func (UnimplementedHandler) GaslessEstimate(ctx context.Context, req *GaslessEstimateReq, params GaslessEstimateParams) (r *SignRawParams, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GaslessSend implements gaslessSend operation.
+//
+// Submits the signed gasless transaction message to the network.
+//
+// POST /v2/gasless/send
+func (UnimplementedHandler) GaslessSend(ctx context.Context, req *GaslessSendReq) error {
+	return ht.ErrNotImplemented
+}
+
 // GetAccount implements getAccount operation.
 //
 // Get human-friendly information about an account without low-level details.
@@ -161,6 +188,44 @@ func (UnimplementedHandler) GetAccountInfoByStateInit(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// GetAccountInscriptions implements getAccountInscriptions operation.
+//
+// Get all inscriptions by owner address. It's experimental API and can be dropped in the future.
+//
+// GET /v2/experimental/accounts/{account_id}/inscriptions
+func (UnimplementedHandler) GetAccountInscriptions(ctx context.Context, params GetAccountInscriptionsParams) (r *InscriptionBalances, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAccountInscriptionsHistory implements getAccountInscriptionsHistory operation.
+//
+// Get the transfer inscriptions history for account. It's experimental API and can be dropped in the
+// future.
+//
+// GET /v2/experimental/accounts/{account_id}/inscriptions/history
+func (UnimplementedHandler) GetAccountInscriptionsHistory(ctx context.Context, params GetAccountInscriptionsHistoryParams) (r *AccountEvents, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAccountInscriptionsHistoryByTicker implements getAccountInscriptionsHistoryByTicker operation.
+//
+// Get the transfer inscriptions history for account. It's experimental API and can be dropped in the
+// future.
+//
+// GET /v2/experimental/accounts/{account_id}/inscriptions/{ticker}/history
+func (UnimplementedHandler) GetAccountInscriptionsHistoryByTicker(ctx context.Context, params GetAccountInscriptionsHistoryByTickerParams) (r *AccountEvents, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAccountJettonBalance implements getAccountJettonBalance operation.
+//
+// Get Jetton balance by owner address.
+//
+// GET /v2/accounts/{account_id}/jettons/{jetton_id}
+func (UnimplementedHandler) GetAccountJettonBalance(ctx context.Context, params GetAccountJettonBalanceParams) (r *JettonBalance, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAccountJettonHistoryByID implements getAccountJettonHistoryByID operation.
 //
 // Get the transfer jetton history for account and jetton.
@@ -185,6 +250,15 @@ func (UnimplementedHandler) GetAccountJettonsBalances(ctx context.Context, param
 //
 // GET /v2/accounts/{account_id}/jettons/history
 func (UnimplementedHandler) GetAccountJettonsHistory(ctx context.Context, params GetAccountJettonsHistoryParams) (r *AccountEvents, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAccountMultisigs implements getAccountMultisigs operation.
+//
+// Get account's multisigs.
+//
+// GET /v2/accounts/{account_id}/multisigs
+func (UnimplementedHandler) GetAccountMultisigs(ctx context.Context, params GetAccountMultisigsParams) (r *Multisigs, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -256,7 +330,7 @@ func (UnimplementedHandler) GetAccountTraces(ctx context.Context, params GetAcco
 // Get human-friendly information about several accounts without low-level details.
 //
 // POST /v2/accounts/_bulk
-func (UnimplementedHandler) GetAccounts(ctx context.Context, req OptGetAccountsReq) (r *Accounts, _ error) {
+func (UnimplementedHandler) GetAccounts(ctx context.Context, req OptGetAccountsReq, params GetAccountsParams) (r *Accounts, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -323,6 +397,17 @@ func (UnimplementedHandler) GetBlockchainConfigFromBlock(ctx context.Context, pa
 	return r, ht.ErrNotImplemented
 }
 
+// GetBlockchainMasterchainBlocks implements getBlockchainMasterchainBlocks operation.
+//
+// Get all blocks in all shards and workchains between target and previous masterchain block
+// according to shards last blocks snapshot in masterchain.  We don't recommend to build your app
+// around this method because it has problem with scalability and will work very slow in the future.
+//
+// GET /v2/blockchain/masterchain/{masterchain_seqno}/blocks
+func (UnimplementedHandler) GetBlockchainMasterchainBlocks(ctx context.Context, params GetBlockchainMasterchainBlocksParams) (r *BlockchainBlocks, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetBlockchainMasterchainHead implements getBlockchainMasterchainHead operation.
 //
 // Get last known masterchain block.
@@ -338,6 +423,17 @@ func (UnimplementedHandler) GetBlockchainMasterchainHead(ctx context.Context) (r
 //
 // GET /v2/blockchain/masterchain/{masterchain_seqno}/shards
 func (UnimplementedHandler) GetBlockchainMasterchainShards(ctx context.Context, params GetBlockchainMasterchainShardsParams) (r *BlockchainBlockShards, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetBlockchainMasterchainTransactions implements getBlockchainMasterchainTransactions operation.
+//
+// Get all transactions in all shards and workchains between target and previous masterchain block
+// according to shards last blocks snapshot in masterchain. We don't recommend to build your app
+// around this method because it has problem with scalability and will work very slow in the future.
+//
+// GET /v2/blockchain/masterchain/{masterchain_seqno}/transactions
+func (UnimplementedHandler) GetBlockchainMasterchainTransactions(ctx context.Context, params GetBlockchainMasterchainTransactionsParams) (r *Transactions, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -418,6 +514,16 @@ func (UnimplementedHandler) GetEvent(ctx context.Context, params GetEventParams)
 	return r, ht.ErrNotImplemented
 }
 
+// GetInscriptionOpTemplate implements getInscriptionOpTemplate operation.
+//
+// Return comment for making operation with inscription. please don't use it if you don't know what
+// you are doing.
+//
+// GET /v2/experimental/inscriptions/op-template
+func (UnimplementedHandler) GetInscriptionOpTemplate(ctx context.Context, params GetInscriptionOpTemplateParams) (r *GetInscriptionOpTemplateOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetItemsFromCollection implements getItemsFromCollection operation.
 //
 // Get NFT items from collection by collection address.
@@ -445,6 +551,15 @@ func (UnimplementedHandler) GetJettonInfo(ctx context.Context, params GetJettonI
 	return r, ht.ErrNotImplemented
 }
 
+// GetJettonTransferPayload implements getJettonTransferPayload operation.
+//
+// Get jetton's custom payload and state init required for transfer.
+//
+// GET /v2/jettons/{jetton_id}/transfer/{account_id}/payload
+func (UnimplementedHandler) GetJettonTransferPayload(ctx context.Context, params GetJettonTransferPayloadParams) (r *JettonTransferPayload, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetJettons implements getJettons operation.
 //
 // Get a list of all indexed jetton masters in the blockchain.
@@ -460,6 +575,24 @@ func (UnimplementedHandler) GetJettons(ctx context.Context, params GetJettonsPar
 //
 // GET /v2/events/{event_id}/jettons
 func (UnimplementedHandler) GetJettonsEvents(ctx context.Context, params GetJettonsEventsParams) (r *Event, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetMarketsRates implements getMarketsRates operation.
+//
+// Get the TON price from markets.
+//
+// GET /v2/rates/markets
+func (UnimplementedHandler) GetMarketsRates(ctx context.Context) (r *GetMarketsRatesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetMultisigAccount implements getMultisigAccount operation.
+//
+// Get multisig account info.
+//
+// GET /v2/multisig/{account_id}
+func (UnimplementedHandler) GetMultisigAccount(ctx context.Context, params GetMultisigAccountParams) (r *Multisig, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -508,9 +641,19 @@ func (UnimplementedHandler) GetNftItemsByAddresses(ctx context.Context, req OptG
 	return r, ht.ErrNotImplemented
 }
 
+// GetOutMsgQueueSizes implements getOutMsgQueueSizes operation.
+//
+// Get out msg queue sizes.
+//
+// GET /v2/liteserver/get_out_msg_queue_sizes
+func (UnimplementedHandler) GetOutMsgQueueSizes(ctx context.Context) (r *GetOutMsgQueueSizesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetRates implements getRates operation.
 //
-// Get the token price to the currency.
+// Get the token price in the chosen currency for display only. Don’t use this for financial
+// transactions.
 //
 // GET /v2/rates
 func (UnimplementedHandler) GetRates(ctx context.Context, params GetRatesParams) (r *GetRatesOK, _ error) {
@@ -652,6 +795,15 @@ func (UnimplementedHandler) GetRawTransactions(ctx context.Context, params GetRa
 	return r, ht.ErrNotImplemented
 }
 
+// GetReducedBlockchainBlocks implements getReducedBlockchainBlocks operation.
+//
+// Get reduced blockchain blocks data.
+//
+// GET /v2/blockchain/reduced/blocks
+func (UnimplementedHandler) GetReducedBlockchainBlocks(ctx context.Context, params GetReducedBlockchainBlocksParams) (r *ReducedBlocks, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetStakingPoolHistory implements getStakingPoolHistory operation.
 //
 // Pool history.
@@ -767,6 +919,15 @@ func (UnimplementedHandler) SendRawMessage(ctx context.Context, req *SendRawMess
 // PUT /v2/wallet/backup
 func (UnimplementedHandler) SetWalletBackup(ctx context.Context, req SetWalletBackupReq, params SetWalletBackupParams) error {
 	return ht.ErrNotImplemented
+}
+
+// Status implements status operation.
+//
+// Status.
+//
+// GET /v2/status
+func (UnimplementedHandler) Status(ctx context.Context) (r *ServiceStatus, _ error) {
+	return r, ht.ErrNotImplemented
 }
 
 // TonConnectProof implements tonConnectProof operation.

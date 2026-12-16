@@ -19,43 +19,41 @@
          }
        },
        "Success": false,
-       "Type": "JettonSwap"
+       "Type": "JettonSwap",
+       "BaseTransactions": [
+         "ea39b268e9771623b9c4991ae6fd607b1faa0518c1ca8fa7adbdfbb5ee26314e",
+         "ff27078f163f27a2b9d579da2e15b4d2d59de7e9806d64e8d511bd98d449e7a0",
+         "c5fd07241705bdb548046de89a9f7de2e9500da6084740b9bdd5ed340754e267",
+         "a1bd81bcc1dae6d55a4fc720b0e42bfa5b91451a624f5a8c4d14f1001e71b618",
+         "e034c298bad4b8dae1f3fd03e0d1fbb15c590ecc863ca77a9d64adb5321c899d",
+         "77f5acb88fd863e9c00a164eb551ef83c17088d1f603bf463f64f952b93406b0"
+       ]
      }
    ],
    "Accounts": [
      {
        "Account": "0:0a95e1d4ebe7860d051f8b861730dbdee1440fd11180211914e0089146580351",
-       "Ton": 10683000,
+       "Ton": -85,
        "Fee": 10683085,
        "Jettons": null
      },
      {
        "Account": "0:1150b518b2626ad51899f98887f8824b70065456455f7fe2813f012699a4061f",
-       "Ton": 16410000,
+       "Ton": -11,
        "Fee": 16410011,
        "Jettons": null
      },
      {
        "Account": "0:779dcc815138d9500e449c5291e7f12738c23d575b5310000f6a253bd607384e",
-       "Ton": 28455000,
+       "Ton": -116,
        "Fee": 28455116,
-       "Jettons": [
-         {
-           "Address": "0:8cdc1d7640ad5ee326527fc1ad0514f468b30dc84b0173f0e155f451b4e11f7c",
-           "Quantity": 1000000000
-         }
-       ]
+       "Jettons": null
      },
      {
        "Account": "0:e703368c054ff9a29625771802ffa6377d61f9b609ef9f2bf602c681d6d473b6",
-       "Ton": -55548000,
+       "Ton": -63542003,
        "Fee": 7994003,
-       "Jettons": [
-         {
-           "Address": "0:8cdc1d7640ad5ee326527fc1ad0514f468b30dc84b0173f0e155f451b4e11f7c",
-           "Quantity": 1000000000
-         }
-       ]
+       "Jettons": null
      }
    ]
  }

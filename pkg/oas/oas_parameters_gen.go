@@ -283,7 +283,8 @@ func decodeDnsResolveParams(args [1]string, argsEscaped bool, r *http.Request) (
 type EmulateMessageToAccountEventParams struct {
 	AcceptLanguage OptString
 	// Account ID.
-	AccountID string
+	AccountID            string
+	IgnoreSignatureCheck OptBool
 }
 
 func unpackEmulateMessageToAccountEventParams(packed middleware.Parameters) (params EmulateMessageToAccountEventParams) {
@@ -303,10 +304,20 @@ func unpackEmulateMessageToAccountEventParams(packed middleware.Parameters) (par
 		}
 		params.AccountID = packed[key].(string)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ignore_signature_check",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.IgnoreSignatureCheck = v.(OptBool)
+		}
+	}
 	return params
 }
 
 func decodeEmulateMessageToAccountEventParams(args [1]string, argsEscaped bool, r *http.Request) (params EmulateMessageToAccountEventParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
 	// Set default value for header: Accept-Language.
 	{
@@ -394,6 +405,47 @@ func decodeEmulateMessageToAccountEventParams(args [1]string, argsEscaped bool, 
 		return params, &ogenerrors.DecodeParamError{
 			Name: "account_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: ignore_signature_check.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ignore_signature_check",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotIgnoreSignatureCheckVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIgnoreSignatureCheckVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.IgnoreSignatureCheck.SetTo(paramsDotIgnoreSignatureCheckVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ignore_signature_check",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -818,6 +870,72 @@ func decodeExecGetMethodForBlockchainAccountParams(args [2]string, argsEscaped b
 		return params, &ogenerrors.DecodeParamError{
 			Name: "args",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GaslessEstimateParams is parameters of gaslessEstimate operation.
+type GaslessEstimateParams struct {
+	// Jetton to pay commission.
+	MasterID string
+}
+
+func unpackGaslessEstimateParams(packed middleware.Parameters) (params GaslessEstimateParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "master_id",
+			In:   "path",
+		}
+		params.MasterID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGaslessEstimateParams(args [1]string, argsEscaped bool, r *http.Request) (params GaslessEstimateParams, _ error) {
+	// Decode path: master_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "master_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MasterID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "master_id",
+			In:   "path",
 			Err:  err,
 		}
 	}
@@ -1761,10 +1879,10 @@ func decodeGetAccountEventsParams(args [1]string, argsEscaped bool, r *http.Requ
 			}
 			if err := func() error {
 				if err := (validate.Int{
-					MinSet:        false,
-					Min:           0,
+					MinSet:        true,
+					Min:           1,
 					MaxSet:        true,
-					Max:           1000,
+					Max:           100,
 					MinExclusive:  false,
 					MaxExclusive:  false,
 					MultipleOfSet: false,
@@ -1865,6 +1983,1023 @@ func decodeGetAccountEventsParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "end_date",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAccountInscriptionsParams is parameters of getAccountInscriptions operation.
+type GetAccountInscriptionsParams struct {
+	// Account ID.
+	AccountID string
+	Limit     OptInt
+	Offset    OptInt
+}
+
+func unpackGetAccountInscriptionsParams(packed middleware.Parameters) (params GetAccountInscriptionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "offset",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Offset = v.(OptInt)
+		}
+	}
+	return params
+}
+
+func decodeGetAccountInscriptionsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetAccountInscriptionsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Set default value for query: limit.
+	{
+		val := int(1000)
+		params.Limit.SetTo(val)
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLimitVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           1000,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: offset.
+	{
+		val := int(0)
+		params.Offset.SetTo(val)
+	}
+	// Decode query: offset.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "offset",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOffsetVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOffsetVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Offset.SetTo(paramsDotOffsetVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Offset.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "offset",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAccountInscriptionsHistoryParams is parameters of getAccountInscriptionsHistory operation.
+type GetAccountInscriptionsHistoryParams struct {
+	// Account ID.
+	AccountID      string
+	AcceptLanguage OptString
+	// Omit this parameter to get last events.
+	BeforeLt OptInt64
+	Limit    OptInt
+}
+
+func unpackGetAccountInscriptionsHistoryParams(packed middleware.Parameters) (params GetAccountInscriptionsHistoryParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Accept-Language",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.AcceptLanguage = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "before_lt",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.BeforeLt = v.(OptInt64)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptInt)
+		}
+	}
+	return params
+}
+
+func decodeGetAccountInscriptionsHistoryParams(args [1]string, argsEscaped bool, r *http.Request) (params GetAccountInscriptionsHistoryParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Set default value for header: Accept-Language.
+	{
+		val := string("en")
+		params.AcceptLanguage.SetTo(val)
+	}
+	// Decode header: Accept-Language.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Accept-Language",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAcceptLanguageVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAcceptLanguageVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AcceptLanguage.SetTo(paramsDotAcceptLanguageVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Accept-Language",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	// Decode query: before_lt.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "before_lt",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotBeforeLtVal int64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotBeforeLtVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.BeforeLt.SetTo(paramsDotBeforeLtVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "before_lt",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: limit.
+	{
+		val := int(100)
+		params.Limit.SetTo(val)
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLimitVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           1000,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAccountInscriptionsHistoryByTickerParams is parameters of getAccountInscriptionsHistoryByTicker operation.
+type GetAccountInscriptionsHistoryByTickerParams struct {
+	// Account ID.
+	AccountID      string
+	AcceptLanguage OptString
+	Ticker         string
+	// Omit this parameter to get last events.
+	BeforeLt OptInt64
+	Limit    OptInt
+}
+
+func unpackGetAccountInscriptionsHistoryByTickerParams(packed middleware.Parameters) (params GetAccountInscriptionsHistoryByTickerParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Accept-Language",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.AcceptLanguage = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ticker",
+			In:   "path",
+		}
+		params.Ticker = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "before_lt",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.BeforeLt = v.(OptInt64)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptInt)
+		}
+	}
+	return params
+}
+
+func decodeGetAccountInscriptionsHistoryByTickerParams(args [2]string, argsEscaped bool, r *http.Request) (params GetAccountInscriptionsHistoryByTickerParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Set default value for header: Accept-Language.
+	{
+		val := string("en")
+		params.AcceptLanguage.SetTo(val)
+	}
+	// Decode header: Accept-Language.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Accept-Language",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAcceptLanguageVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAcceptLanguageVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AcceptLanguage.SetTo(paramsDotAcceptLanguageVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Accept-Language",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	// Decode path: ticker.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "ticker",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Ticker = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ticker",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: before_lt.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "before_lt",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotBeforeLtVal int64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotBeforeLtVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.BeforeLt.SetTo(paramsDotBeforeLtVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "before_lt",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: limit.
+	{
+		val := int(100)
+		params.Limit.SetTo(val)
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLimitVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           1000,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAccountJettonBalanceParams is parameters of getAccountJettonBalance operation.
+type GetAccountJettonBalanceParams struct {
+	// Account ID.
+	AccountID string
+	// Jetton ID.
+	JettonID string
+	// Accept ton and all possible fiat currencies, separated by commas.
+	Currencies []string
+	// Comma separated list supported extensions.
+	SupportedExtensions []string
+}
+
+func unpackGetAccountJettonBalanceParams(packed middleware.Parameters) (params GetAccountJettonBalanceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "jetton_id",
+			In:   "path",
+		}
+		params.JettonID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "currencies",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Currencies = v.([]string)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "supported_extensions",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.SupportedExtensions = v.([]string)
+		}
+	}
+	return params
+}
+
+func decodeGetAccountJettonBalanceParams(args [2]string, argsEscaped bool, r *http.Request) (params GetAccountJettonBalanceParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: jetton_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "jetton_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.JettonID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "jetton_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: currencies.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "currencies",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotCurrenciesVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotCurrenciesVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Currencies = append(params.Currencies, paramsDotCurrenciesVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "currencies",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: supported_extensions.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "supported_extensions",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotSupportedExtensionsVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotSupportedExtensionsVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.SupportedExtensions = append(params.SupportedExtensions, paramsDotSupportedExtensionsVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "supported_extensions",
 			In:   "query",
 			Err:  err,
 		}
@@ -2152,8 +3287,8 @@ func decodeGetAccountJettonHistoryByIDParams(args [2]string, argsEscaped bool, r
 			}
 			if err := func() error {
 				if err := (validate.Int{
-					MinSet:        false,
-					Min:           0,
+					MinSet:        true,
+					Min:           1,
 					MaxSet:        true,
 					Max:           1000,
 					MinExclusive:  false,
@@ -2268,7 +3403,9 @@ type GetAccountJettonsBalancesParams struct {
 	// Account ID.
 	AccountID string
 	// Accept ton and all possible fiat currencies, separated by commas.
-	Currencies OptString
+	Currencies []string
+	// Comma separated list supported extensions.
+	SupportedExtensions []string
 }
 
 func unpackGetAccountJettonsBalancesParams(packed middleware.Parameters) (params GetAccountJettonsBalancesParams) {
@@ -2285,7 +3422,16 @@ func unpackGetAccountJettonsBalancesParams(packed middleware.Parameters) (params
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Currencies = v.(OptString)
+			params.Currencies = v.([]string)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "supported_extensions",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.SupportedExtensions = v.([]string)
 		}
 	}
 	return params
@@ -2343,30 +3489,32 @@ func decodeGetAccountJettonsBalancesParams(args [1]string, argsEscaped bool, r *
 		cfg := uri.QueryParameterDecodingConfig{
 			Name:    "currencies",
 			Style:   uri.QueryStyleForm,
-			Explode: true,
+			Explode: false,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotCurrenciesVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotCurrenciesVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotCurrenciesVal = c
+						return nil
+					}(); err != nil {
 						return err
 					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotCurrenciesVal = c
+					params.Currencies = append(params.Currencies, paramsDotCurrenciesVal)
 					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Currencies.SetTo(paramsDotCurrenciesVal)
-				return nil
+				})
 			}); err != nil {
 				return err
 			}
@@ -2375,6 +3523,49 @@ func decodeGetAccountJettonsBalancesParams(args [1]string, argsEscaped bool, r *
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "currencies",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: supported_extensions.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "supported_extensions",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotSupportedExtensionsVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotSupportedExtensionsVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.SupportedExtensions = append(params.SupportedExtensions, paramsDotSupportedExtensionsVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "supported_extensions",
 			In:   "query",
 			Err:  err,
 		}
@@ -2608,8 +3799,8 @@ func decodeGetAccountJettonsHistoryParams(args [1]string, argsEscaped bool, r *h
 			}
 			if err := func() error {
 				if err := (validate.Int{
-					MinSet:        false,
-					Min:           0,
+					MinSet:        true,
+					Min:           1,
 					MaxSet:        true,
 					Max:           1000,
 					MinExclusive:  false,
@@ -2713,6 +3904,72 @@ func decodeGetAccountJettonsHistoryParams(args [1]string, argsEscaped bool, r *h
 		return params, &ogenerrors.DecodeParamError{
 			Name: "end_date",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAccountMultisigsParams is parameters of getAccountMultisigs operation.
+type GetAccountMultisigsParams struct {
+	// Account ID.
+	AccountID string
+}
+
+func unpackGetAccountMultisigsParams(packed middleware.Parameters) (params GetAccountMultisigsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetAccountMultisigsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetAccountMultisigsParams, _ error) {
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
 			Err:  err,
 		}
 	}
@@ -2945,8 +4202,8 @@ func decodeGetAccountNftHistoryParams(args [1]string, argsEscaped bool, r *http.
 			}
 			if err := func() error {
 				if err := (validate.Int{
-					MinSet:        false,
-					Min:           0,
+					MinSet:        true,
+					Min:           1,
 					MaxSet:        true,
 					Max:           1000,
 					MinExclusive:  false,
@@ -3245,8 +4502,8 @@ func decodeGetAccountNftItemsParams(args [1]string, argsEscaped bool, r *http.Re
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -3309,6 +4566,30 @@ func decodeGetAccountNftItemsParams(args [1]string, argsEscaped bool, r *http.Re
 				params.Offset.SetTo(paramsDotOffsetVal)
 				return nil
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Offset.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		}
@@ -3637,7 +4918,9 @@ func decodeGetAccountSubscriptionsParams(args [1]string, argsEscaped bool, r *ht
 type GetAccountTracesParams struct {
 	// Account ID.
 	AccountID string
-	Limit     OptInt
+	// Omit this parameter to get last events.
+	BeforeLt OptInt64
+	Limit    OptInt
 }
 
 func unpackGetAccountTracesParams(packed middleware.Parameters) (params GetAccountTracesParams) {
@@ -3647,6 +4930,15 @@ func unpackGetAccountTracesParams(packed middleware.Parameters) (params GetAccou
 			In:   "path",
 		}
 		params.AccountID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "before_lt",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.BeforeLt = v.(OptInt64)
+		}
 	}
 	{
 		key := middleware.ParameterKey{
@@ -3707,6 +4999,47 @@ func decodeGetAccountTracesParams(args [1]string, argsEscaped bool, r *http.Requ
 			Err:  err,
 		}
 	}
+	// Decode query: before_lt.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "before_lt",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotBeforeLtVal int64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotBeforeLtVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.BeforeLt.SetTo(paramsDotBeforeLtVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "before_lt",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Set default value for query: limit.
 	{
 		val := int(100)
@@ -3748,8 +5081,8 @@ func decodeGetAccountTracesParams(args [1]string, argsEscaped bool, r *http.Requ
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -3773,6 +5106,70 @@ func decodeGetAccountTracesParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAccountsParams is parameters of getAccounts operation.
+type GetAccountsParams struct {
+	Currency OptString
+}
+
+func unpackGetAccountsParams(packed middleware.Parameters) (params GetAccountsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "currency",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Currency = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeGetAccountsParams(args [0]string, argsEscaped bool, r *http.Request) (params GetAccountsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: currency.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "currency",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCurrencyVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCurrencyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Currency.SetTo(paramsDotCurrencyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "currency",
 			In:   "query",
 			Err:  err,
 		}
@@ -3918,8 +5315,9 @@ type GetBlockchainAccountTransactionsParams struct {
 	// Omit this parameter to get last transactions.
 	AfterLt OptInt64
 	// Omit this parameter to get last transactions.
-	BeforeLt OptInt64
-	Limit    OptInt32
+	BeforeLt  OptInt64
+	Limit     OptInt32
+	SortOrder OptGetBlockchainAccountTransactionsSortOrder
 }
 
 func unpackGetBlockchainAccountTransactionsParams(packed middleware.Parameters) (params GetBlockchainAccountTransactionsParams) {
@@ -3955,6 +5353,15 @@ func unpackGetBlockchainAccountTransactionsParams(packed middleware.Parameters) 
 		}
 		if v, ok := packed[key]; ok {
 			params.Limit = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "sort_order",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.SortOrder = v.(OptGetBlockchainAccountTransactionsSortOrder)
 		}
 	}
 	return params
@@ -4130,8 +5537,8 @@ func decodeGetBlockchainAccountTransactionsParams(args [1]string, argsEscaped bo
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -4155,6 +5562,67 @@ func decodeGetBlockchainAccountTransactionsParams(args [1]string, argsEscaped bo
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: sort_order.
+	{
+		val := GetBlockchainAccountTransactionsSortOrder("desc")
+		params.SortOrder.SetTo(val)
+	}
+	// Decode query: sort_order.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sort_order",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSortOrderVal GetBlockchainAccountTransactionsSortOrder
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSortOrderVal = GetBlockchainAccountTransactionsSortOrder(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.SortOrder.SetTo(paramsDotSortOrderVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.SortOrder.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sort_order",
 			In:   "query",
 			Err:  err,
 		}
@@ -4360,6 +5828,72 @@ func decodeGetBlockchainConfigFromBlockParams(args [1]string, argsEscaped bool, 
 	return params, nil
 }
 
+// GetBlockchainMasterchainBlocksParams is parameters of getBlockchainMasterchainBlocks operation.
+type GetBlockchainMasterchainBlocksParams struct {
+	// Masterchain block seqno.
+	MasterchainSeqno int32
+}
+
+func unpackGetBlockchainMasterchainBlocksParams(packed middleware.Parameters) (params GetBlockchainMasterchainBlocksParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "masterchain_seqno",
+			In:   "path",
+		}
+		params.MasterchainSeqno = packed[key].(int32)
+	}
+	return params
+}
+
+func decodeGetBlockchainMasterchainBlocksParams(args [1]string, argsEscaped bool, r *http.Request) (params GetBlockchainMasterchainBlocksParams, _ error) {
+	// Decode path: masterchain_seqno.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "masterchain_seqno",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt32(val)
+				if err != nil {
+					return err
+				}
+
+				params.MasterchainSeqno = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "masterchain_seqno",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetBlockchainMasterchainShardsParams is parameters of getBlockchainMasterchainShards operation.
 type GetBlockchainMasterchainShardsParams struct {
 	// Masterchain block seqno.
@@ -4378,6 +5912,72 @@ func unpackGetBlockchainMasterchainShardsParams(packed middleware.Parameters) (p
 }
 
 func decodeGetBlockchainMasterchainShardsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetBlockchainMasterchainShardsParams, _ error) {
+	// Decode path: masterchain_seqno.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "masterchain_seqno",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt32(val)
+				if err != nil {
+					return err
+				}
+
+				params.MasterchainSeqno = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "masterchain_seqno",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetBlockchainMasterchainTransactionsParams is parameters of getBlockchainMasterchainTransactions operation.
+type GetBlockchainMasterchainTransactionsParams struct {
+	// Masterchain block seqno.
+	MasterchainSeqno int32
+}
+
+func unpackGetBlockchainMasterchainTransactionsParams(packed middleware.Parameters) (params GetBlockchainMasterchainTransactionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "masterchain_seqno",
+			In:   "path",
+		}
+		params.MasterchainSeqno = packed[key].(int32)
+	}
+	return params
+}
+
+func decodeGetBlockchainMasterchainTransactionsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetBlockchainMasterchainTransactionsParams, _ error) {
 	// Decode path: masterchain_seqno.
 	if err := func() error {
 		param := args[0]
@@ -4627,10 +6227,11 @@ func decodeGetBlockchainTransactionByMessageHashParams(args [1]string, argsEscap
 // GetChartRatesParams is parameters of getChartRates operation.
 type GetChartRatesParams struct {
 	// Accept jetton master address.
-	Token     string
-	Currency  OptString
-	StartDate OptInt64
-	EndDate   OptInt64
+	Token       string
+	Currency    OptString
+	StartDate   OptInt64
+	EndDate     OptInt64
+	PointsCount OptInt
 }
 
 func unpackGetChartRatesParams(packed middleware.Parameters) (params GetChartRatesParams) {
@@ -4666,6 +6267,15 @@ func unpackGetChartRatesParams(packed middleware.Parameters) (params GetChartRat
 		}
 		if v, ok := packed[key]; ok {
 			params.EndDate = v.(OptInt64)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "points_count",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PointsCount = v.(OptInt)
 		}
 	}
 	return params
@@ -4828,6 +6438,76 @@ func decodeGetChartRatesParams(args [0]string, argsEscaped bool, r *http.Request
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "end_date",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: points_count.
+	{
+		val := int(200)
+		params.PointsCount.SetTo(val)
+	}
+	// Decode query: points_count.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "points_count",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPointsCountVal int
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPointsCountVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PointsCount.SetTo(paramsDotPointsCountVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.PointsCount.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        true,
+							Max:           200,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "points_count",
 			In:   "query",
 			Err:  err,
 		}
@@ -5088,6 +6768,357 @@ func decodeGetEventParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 	return params, nil
 }
 
+// GetInscriptionOpTemplateParams is parameters of getInscriptionOpTemplate operation.
+type GetInscriptionOpTemplateParams struct {
+	Type        GetInscriptionOpTemplateType
+	Destination OptString
+	Comment     OptString
+	Operation   GetInscriptionOpTemplateOperation
+	Amount      string
+	Ticker      string
+	Who         string
+}
+
+func unpackGetInscriptionOpTemplateParams(packed middleware.Parameters) (params GetInscriptionOpTemplateParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "type",
+			In:   "query",
+		}
+		params.Type = packed[key].(GetInscriptionOpTemplateType)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "destination",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Destination = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "comment",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Comment = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "operation",
+			In:   "query",
+		}
+		params.Operation = packed[key].(GetInscriptionOpTemplateOperation)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "amount",
+			In:   "query",
+		}
+		params.Amount = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ticker",
+			In:   "query",
+		}
+		params.Ticker = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "who",
+			In:   "query",
+		}
+		params.Who = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetInscriptionOpTemplateParams(args [0]string, argsEscaped bool, r *http.Request) (params GetInscriptionOpTemplateParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: type.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "type",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Type = GetInscriptionOpTemplateType(c)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Type.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "type",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: destination.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "destination",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotDestinationVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDestinationVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Destination.SetTo(paramsDotDestinationVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "destination",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: comment.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "comment",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCommentVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCommentVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Comment.SetTo(paramsDotCommentVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "comment",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: operation.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "operation",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Operation = GetInscriptionOpTemplateOperation(c)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Operation.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "operation",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: amount.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "amount",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Amount = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "amount",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ticker.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ticker",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Ticker = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ticker",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: who.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "who",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Who = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "who",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetItemsFromCollectionParams is parameters of getItemsFromCollection operation.
 type GetItemsFromCollectionParams struct {
 	// Account ID.
@@ -5213,8 +7244,8 @@ func decodeGetItemsFromCollectionParams(args [1]string, argsEscaped bool, r *htt
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -5277,6 +7308,30 @@ func decodeGetItemsFromCollectionParams(args [1]string, argsEscaped bool, r *htt
 				params.Offset.SetTo(paramsDotOffsetVal)
 				return nil
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Offset.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		}
@@ -5416,8 +7471,8 @@ func decodeGetJettonHoldersParams(args [1]string, argsEscaped bool, r *http.Requ
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -5480,6 +7535,30 @@ func decodeGetJettonHoldersParams(args [1]string, argsEscaped bool, r *http.Requ
 				params.Offset.SetTo(paramsDotOffsetVal)
 				return nil
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Offset.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		}
@@ -5560,6 +7639,126 @@ func decodeGetJettonInfoParams(args [1]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// GetJettonTransferPayloadParams is parameters of getJettonTransferPayload operation.
+type GetJettonTransferPayloadParams struct {
+	// Account ID.
+	AccountID string
+	// Jetton ID.
+	JettonID string
+}
+
+func unpackGetJettonTransferPayloadParams(packed middleware.Parameters) (params GetJettonTransferPayloadParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "jetton_id",
+			In:   "path",
+		}
+		params.JettonID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetJettonTransferPayloadParams(args [2]string, argsEscaped bool, r *http.Request) (params GetJettonTransferPayloadParams, _ error) {
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: jetton_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "jetton_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.JettonID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "jetton_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetJettonsParams is parameters of getJettons operation.
 type GetJettonsParams struct {
 	Limit  OptInt32
@@ -5631,8 +7830,8 @@ func decodeGetJettonsParams(args [0]string, argsEscaped bool, r *http.Request) (
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -5695,6 +7894,30 @@ func decodeGetJettonsParams(args [0]string, argsEscaped bool, r *http.Request) (
 				params.Offset.SetTo(paramsDotOffsetVal)
 				return nil
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Offset.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		}
@@ -5824,6 +8047,72 @@ func decodeGetJettonsEventsParams(args [1]string, argsEscaped bool, r *http.Requ
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Accept-Language",
 			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetMultisigAccountParams is parameters of getMultisigAccount operation.
+type GetMultisigAccountParams struct {
+	// Account ID.
+	AccountID string
+}
+
+func unpackGetMultisigAccountParams(packed middleware.Parameters) (params GetMultisigAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "account_id",
+			In:   "path",
+		}
+		params.AccountID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetMultisigAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params GetMultisigAccountParams, _ error) {
+	// Decode path: account_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "account_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.AccountID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "account_id",
+			In:   "path",
 			Err:  err,
 		}
 	}
@@ -5967,8 +8256,8 @@ func decodeGetNftCollectionsParams(args [0]string, argsEscaped bool, r *http.Req
 				if value, ok := params.Limit.Get(); ok {
 					if err := func() error {
 						if err := (validate.Int{
-							MinSet:        false,
-							Min:           0,
+							MinSet:        true,
+							Min:           1,
 							MaxSet:        true,
 							Max:           1000,
 							MinExclusive:  false,
@@ -6031,6 +8320,30 @@ func decodeGetNftCollectionsParams(args [0]string, argsEscaped bool, r *http.Req
 				params.Offset.SetTo(paramsDotOffsetVal)
 				return nil
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Offset.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		}
@@ -6271,8 +8584,8 @@ func decodeGetNftHistoryByIDParams(args [1]string, argsEscaped bool, r *http.Req
 			}
 			if err := func() error {
 				if err := (validate.Int{
-					MinSet:        false,
-					Min:           0,
+					MinSet:        true,
+					Min:           1,
 					MaxSet:        true,
 					Max:           1000,
 					MinExclusive:  false,
@@ -6451,9 +8764,9 @@ func decodeGetNftItemByAddressParams(args [1]string, argsEscaped bool, r *http.R
 // GetRatesParams is parameters of getRates operation.
 type GetRatesParams struct {
 	// Accept ton and jetton master addresses, separated by commas.
-	Tokens string
+	Tokens []string
 	// Accept ton and all possible fiat currencies, separated by commas.
-	Currencies string
+	Currencies []string
 }
 
 func unpackGetRatesParams(packed middleware.Parameters) (params GetRatesParams) {
@@ -6462,14 +8775,14 @@ func unpackGetRatesParams(packed middleware.Parameters) (params GetRatesParams) 
 			Name: "tokens",
 			In:   "query",
 		}
-		params.Tokens = packed[key].(string)
+		params.Tokens = packed[key].([]string)
 	}
 	{
 		key := middleware.ParameterKey{
 			Name: "currencies",
 			In:   "query",
 		}
-		params.Currencies = packed[key].(string)
+		params.Currencies = packed[key].([]string)
 	}
 	return params
 }
@@ -6481,24 +8794,49 @@ func decodeGetRatesParams(args [0]string, argsEscaped bool, r *http.Request) (pa
 		cfg := uri.QueryParameterDecodingConfig{
 			Name:    "tokens",
 			Style:   uri.QueryStyleForm,
-			Explode: true,
+			Explode: false,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotTokensVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
 
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
 
-				params.Tokens = c
-				return nil
+						paramsDotTokensVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Tokens = append(params.Tokens, paramsDotTokensVal)
+					return nil
+				})
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.Tokens == nil {
+					return errors.New("nil is invalid value")
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    100,
+					MaxLengthSet: true,
+				}).ValidateLength(len(params.Tokens)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		} else {
@@ -6517,24 +8855,49 @@ func decodeGetRatesParams(args [0]string, argsEscaped bool, r *http.Request) (pa
 		cfg := uri.QueryParameterDecodingConfig{
 			Name:    "currencies",
 			Style:   uri.QueryStyleForm,
-			Explode: true,
+			Explode: false,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotCurrenciesVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
 
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
 
-				params.Currencies = c
-				return nil
+						paramsDotCurrenciesVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Currencies = append(params.Currencies, paramsDotCurrenciesVal)
+					return nil
+				})
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.Currencies == nil {
+					return errors.New("nil is invalid value")
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    50,
+					MaxLengthSet: true,
+				}).ValidateLength(len(params.Currencies)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		} else {
@@ -6677,7 +9040,7 @@ type GetRawBlockProofParams struct {
 	// Target block: (workchain,shard,seqno,root_hash,file_hash).
 	TargetBlock OptString
 	// Mode.
-	Mode uint32
+	Mode int32
 }
 
 func unpackGetRawBlockProofParams(packed middleware.Parameters) (params GetRawBlockProofParams) {
@@ -6702,7 +9065,7 @@ func unpackGetRawBlockProofParams(packed middleware.Parameters) (params GetRawBl
 			Name: "mode",
 			In:   "query",
 		}
-		params.Mode = packed[key].(uint32)
+		params.Mode = packed[key].(int32)
 	}
 	return params
 }
@@ -6801,7 +9164,7 @@ func decodeGetRawBlockProofParams(args [0]string, argsEscaped bool, r *http.Requ
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -6896,7 +9259,7 @@ type GetRawBlockchainBlockHeaderParams struct {
 	// Block ID: (workchain,shard,seqno,root_hash,file_hash).
 	BlockID string
 	// Mode.
-	Mode uint32
+	Mode int32
 }
 
 func unpackGetRawBlockchainBlockHeaderParams(packed middleware.Parameters) (params GetRawBlockchainBlockHeaderParams) {
@@ -6912,7 +9275,7 @@ func unpackGetRawBlockchainBlockHeaderParams(packed middleware.Parameters) (para
 			Name: "mode",
 			In:   "query",
 		}
-		params.Mode = packed[key].(uint32)
+		params.Mode = packed[key].(int32)
 	}
 	return params
 }
@@ -6979,7 +9342,7 @@ func decodeGetRawBlockchainBlockHeaderParams(args [1]string, argsEscaped bool, r
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7140,7 +9503,7 @@ type GetRawConfigParams struct {
 	// Block ID: (workchain,shard,seqno,root_hash,file_hash).
 	BlockID string
 	// Mode.
-	Mode uint32
+	Mode int32
 }
 
 func unpackGetRawConfigParams(packed middleware.Parameters) (params GetRawConfigParams) {
@@ -7156,7 +9519,7 @@ func unpackGetRawConfigParams(packed middleware.Parameters) (params GetRawConfig
 			Name: "mode",
 			In:   "query",
 		}
-		params.Mode = packed[key].(uint32)
+		params.Mode = packed[key].(int32)
 	}
 	return params
 }
@@ -7223,7 +9586,7 @@ func decodeGetRawConfigParams(args [1]string, argsEscaped bool, r *http.Request)
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7252,13 +9615,13 @@ type GetRawListBlockTransactionsParams struct {
 	// Block ID: (workchain,shard,seqno,root_hash,file_hash).
 	BlockID string
 	// Mode.
-	Mode uint32
+	Mode int32
 	// Count.
-	Count uint32
+	Count int32
 	// Account ID.
 	AccountID OptString
 	// Lt.
-	Lt OptUint64
+	Lt OptInt64
 }
 
 func unpackGetRawListBlockTransactionsParams(packed middleware.Parameters) (params GetRawListBlockTransactionsParams) {
@@ -7274,14 +9637,14 @@ func unpackGetRawListBlockTransactionsParams(packed middleware.Parameters) (para
 			Name: "mode",
 			In:   "query",
 		}
-		params.Mode = packed[key].(uint32)
+		params.Mode = packed[key].(int32)
 	}
 	{
 		key := middleware.ParameterKey{
 			Name: "count",
 			In:   "query",
 		}
-		params.Count = packed[key].(uint32)
+		params.Count = packed[key].(int32)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -7298,7 +9661,7 @@ func unpackGetRawListBlockTransactionsParams(packed middleware.Parameters) (para
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Lt = v.(OptUint64)
+			params.Lt = v.(OptInt64)
 		}
 	}
 	return params
@@ -7366,7 +9729,7 @@ func decodeGetRawListBlockTransactionsParams(args [1]string, argsEscaped bool, r
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7402,7 +9765,7 @@ func decodeGetRawListBlockTransactionsParams(args [1]string, argsEscaped bool, r
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7474,14 +9837,14 @@ func decodeGetRawListBlockTransactionsParams(args [1]string, argsEscaped bool, r
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotLtVal uint64
+				var paramsDotLtVal int64
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
 						return err
 					}
 
-					c, err := conv.ToUint64(val)
+					c, err := conv.ToInt64(val)
 					if err != nil {
 						return err
 					}
@@ -7511,7 +9874,7 @@ func decodeGetRawListBlockTransactionsParams(args [1]string, argsEscaped bool, r
 // GetRawMasterchainInfoExtParams is parameters of getRawMasterchainInfoExt operation.
 type GetRawMasterchainInfoExtParams struct {
 	// Mode.
-	Mode uint32
+	Mode int32
 }
 
 func unpackGetRawMasterchainInfoExtParams(packed middleware.Parameters) (params GetRawMasterchainInfoExtParams) {
@@ -7520,7 +9883,7 @@ func unpackGetRawMasterchainInfoExtParams(packed middleware.Parameters) (params 
 			Name: "mode",
 			In:   "query",
 		}
-		params.Mode = packed[key].(uint32)
+		params.Mode = packed[key].(int32)
 	}
 	return params
 }
@@ -7542,7 +9905,7 @@ func decodeGetRawMasterchainInfoExtParams(args [0]string, argsEscaped bool, r *h
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7637,9 +10000,9 @@ type GetRawShardInfoParams struct {
 	// Block ID: (workchain,shard,seqno,root_hash,file_hash).
 	BlockID string
 	// Workchain.
-	Workchain uint32
+	Workchain int32
 	// Shard.
-	Shard uint64
+	Shard int64
 	// Exact.
 	Exact bool
 }
@@ -7657,14 +10020,14 @@ func unpackGetRawShardInfoParams(packed middleware.Parameters) (params GetRawSha
 			Name: "workchain",
 			In:   "query",
 		}
-		params.Workchain = packed[key].(uint32)
+		params.Workchain = packed[key].(int32)
 	}
 	{
 		key := middleware.ParameterKey{
 			Name: "shard",
 			In:   "query",
 		}
-		params.Shard = packed[key].(uint64)
+		params.Shard = packed[key].(int64)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -7738,7 +10101,7 @@ func decodeGetRawShardInfoParams(args [1]string, argsEscaped bool, r *http.Reque
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7774,7 +10137,7 @@ func decodeGetRawShardInfoParams(args [1]string, argsEscaped bool, r *http.Reque
 					return err
 				}
 
-				c, err := conv.ToUint64(val)
+				c, err := conv.ToInt64(val)
 				if err != nil {
 					return err
 				}
@@ -7839,9 +10202,9 @@ type GetRawTransactionsParams struct {
 	// Account ID.
 	AccountID string
 	// Count.
-	Count uint32
+	Count int32
 	// Lt.
-	Lt uint64
+	Lt int64
 	// Hash.
 	Hash string
 }
@@ -7859,14 +10222,14 @@ func unpackGetRawTransactionsParams(packed middleware.Parameters) (params GetRaw
 			Name: "count",
 			In:   "query",
 		}
-		params.Count = packed[key].(uint32)
+		params.Count = packed[key].(int32)
 	}
 	{
 		key := middleware.ParameterKey{
 			Name: "lt",
 			In:   "query",
 		}
-		params.Lt = packed[key].(uint64)
+		params.Lt = packed[key].(int64)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -7940,7 +10303,7 @@ func decodeGetRawTransactionsParams(args [1]string, argsEscaped bool, r *http.Re
 					return err
 				}
 
-				c, err := conv.ToUint32(val)
+				c, err := conv.ToInt32(val)
 				if err != nil {
 					return err
 				}
@@ -7976,7 +10339,7 @@ func decodeGetRawTransactionsParams(args [1]string, argsEscaped bool, r *http.Re
 					return err
 				}
 
-				c, err := conv.ToUint64(val)
+				c, err := conv.ToInt64(val)
 				if err != nil {
 					return err
 				}
@@ -8029,6 +10392,107 @@ func decodeGetRawTransactionsParams(args [1]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "hash",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetReducedBlockchainBlocksParams is parameters of getReducedBlockchainBlocks operation.
+type GetReducedBlockchainBlocksParams struct {
+	From int64
+	To   int64
+}
+
+func unpackGetReducedBlockchainBlocksParams(packed middleware.Parameters) (params GetReducedBlockchainBlocksParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "from",
+			In:   "query",
+		}
+		params.From = packed[key].(int64)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "to",
+			In:   "query",
+		}
+		params.To = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeGetReducedBlockchainBlocksParams(args [0]string, argsEscaped bool, r *http.Request) (params GetReducedBlockchainBlocksParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: from.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "from",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.From = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "from",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: to.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "to",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.To = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "to",
 			In:   "query",
 			Err:  err,
 		}

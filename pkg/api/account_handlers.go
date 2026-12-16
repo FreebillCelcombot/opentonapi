@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -10,20 +11,23 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/cespare/xxhash/v2"
+	"github.com/go-faster/jx"
 	"github.com/tonkeeper/opentonapi/internal/g"
-
 	"github.com/tonkeeper/opentonapi/pkg/addressbook"
-	"github.com/tonkeeper/tongo/code"
-	"github.com/tonkeeper/tongo/utils"
-
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/opentonapi/pkg/oas"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
 	"github.com/tonkeeper/tongo/boc"
+	"github.com/tonkeeper/tongo/code"
 	"github.com/tonkeeper/tongo/tlb"
+	"github.com/tonkeeper/tongo/ton"
+	"github.com/tonkeeper/tongo/utils"
 	walletTongo "github.com/tonkeeper/tongo/wallet"
+	"golang.org/x/exp/maps"
 )
 
 func (h *Handler) GetBlockchainRawAccount(ctx context.Context, params oas.GetBlockchainRawAccountParams) (*oas.BlockchainRawAccount, error) {
@@ -38,7 +42,10 @@ func (h *Handler) GetBlockchainRawAccount(ctx context.Context, params oas.GetBlo
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	res := convertToRawAccount(rawAccount)
+	res, err := convertToRawAccount(rawAccount)
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
 	return &res, nil
 }
 
@@ -51,7 +58,7 @@ func (h *Handler) GetAccount(ctx context.Context, params oas.GetAccountParams) (
 	if errors.Is(err, core.ErrEntityNotFound) {
 		return &oas.Account{
 			Address: account.ID.ToRaw(),
-			Status:  string(tlb.AccountNone),
+			Status:  oas.AccountStatusNonexist,
 		}, nil
 	}
 	if err != nil {
@@ -67,12 +74,20 @@ func (h *Handler) GetAccount(ctx context.Context, params oas.GetAccountParams) (
 	return &res, nil
 }
 
-func (h *Handler) GetAccounts(ctx context.Context, request oas.OptGetAccountsReq) (*oas.Accounts, error) {
+func (h *Handler) GetAccounts(ctx context.Context, request oas.OptGetAccountsReq, params oas.GetAccountsParams) (*oas.Accounts, error) {
 	if len(request.Value.AccountIds) == 0 {
 		return nil, toError(http.StatusBadRequest, fmt.Errorf("empty list of ids"))
 	}
 	if !h.limits.isBulkQuantityAllowed(len(request.Value.AccountIds)) {
 		return nil, toError(http.StatusBadRequest, fmt.Errorf("the maximum number of accounts to request at once: %v", h.limits.BulkLimits))
+	}
+	var currencyPrice float64
+	currency := strings.ToUpper(params.Currency.Value)
+	if currency != "" {
+		rates, err := h.ratesSource.GetRates(time.Now().Unix())
+		if err == nil {
+			currencyPrice = rates[currency]
+		}
 	}
 	var ids []tongo.AccountID
 	allAccountIDs := make(map[tongo.AccountID]struct{}, len(request.Value.AccountIds))
@@ -88,7 +103,7 @@ func (h *Handler) GetAccounts(ctx context.Context, request oas.OptGetAccountsReq
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	results := make([]oas.Account, 0, len(accounts))
+	results := make(map[ton.AccountID]oas.Account, len(accounts))
 	for _, account := range accounts {
 		delete(allAccountIDs, account.AccountAddress)
 		ab, found := h.addressBook.GetAddressInfoByAddress(account.AccountAddress)
@@ -98,17 +113,28 @@ func (h *Handler) GetAccounts(ctx context.Context, request oas.OptGetAccountsReq
 		} else {
 			res = convertToAccount(account, nil, h.state)
 		}
-		results = append(results, res)
+		results[account.AccountAddress] = res
 	}
 	// if we don't find an account, we return it with "nonexist" status
 	for accountID := range allAccountIDs {
 		account := oas.Account{
-			Address: accountID.ToRaw(),
-			Status:  string(tlb.AccountNone),
+			Address:  accountID.ToRaw(),
+			Status:   oas.AccountStatusNonexist,
+			IsWallet: true,
 		}
-		results = append(results, account)
+		results[accountID] = account
 	}
-	return &oas.Accounts{Accounts: results}, nil
+	resp := &oas.Accounts{}
+	for _, i := range ids {
+		account := results[i]
+		if currencyPrice != 0 {
+			convertedAmount := float64(account.Balance/int64(ton.OneTON)) / currencyPrice
+			currenciesBalance := map[string]jx.Raw{currency: jx.Raw(fmt.Sprintf("%f", convertedAmount))}
+			account.CurrenciesBalance.SetTo(currenciesBalance)
+		}
+		resp.Accounts = append(resp.Accounts, account)
+	}
+	return resp, nil
 }
 
 func (h *Handler) GetBlockchainAccountTransactions(ctx context.Context, params oas.GetBlockchainAccountTransactionsParams) (*oas.Transactions, error) {
@@ -119,7 +145,12 @@ func (h *Handler) GetBlockchainAccountTransactions(ctx context.Context, params o
 	if params.BeforeLt.Value == 0 {
 		params.BeforeLt.Value = 1 << 62
 	}
-	txs, err := h.storage.GetAccountTransactions(ctx, account.ID, int(params.Limit.Value), uint64(params.BeforeLt.Value), uint64(params.AfterLt.Value))
+	descendingOrder := true
+	if params.SortOrder.Value == oas.GetBlockchainAccountTransactionsSortOrderAsc {
+		descendingOrder = false
+	}
+	txs, err := h.storage.GetAccountTransactions(ctx, account.ID, int(params.Limit.Value),
+		uint64(params.BeforeLt.Value), uint64(params.AfterLt.Value), descendingOrder)
 	if errors.Is(err, core.ErrEntityNotFound) {
 		return &oas.Transactions{}, nil
 	}
@@ -129,10 +160,32 @@ func (h *Handler) GetBlockchainAccountTransactions(ctx context.Context, params o
 	result := oas.Transactions{
 		Transactions: make([]oas.Transaction, len(txs)),
 	}
+	accountObject, err := h.storage.GetRawAccount(ctx, account.ID)
+	if err != nil {
+		return nil, err
+	}
 	for i, tx := range txs {
-		result.Transactions[i] = convertTransaction(*tx, h.addressBook)
+		result.Transactions[i] = convertTransaction(*tx, accountObject.Interfaces, h.addressBook)
 	}
 	return &result, nil
+}
+
+func getMethodCacheKey(accountID ton.AccountID, methodName string, lt uint64, args []string) (string, error) {
+	d := xxhash.New()
+	var x [8]byte
+	binary.LittleEndian.PutUint64(x[:], lt)
+	if _, err := d.Write(x[:]); err != nil {
+		return "", err
+	}
+	if _, err := d.WriteString(methodName); err != nil {
+		return "", err
+	}
+	for _, arg := range args {
+		if _, err := d.WriteString(arg + "|"); err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%s-%d", accountID.ToRaw(), d.Sum64()), nil
 }
 
 func (h *Handler) ExecGetMethodForBlockchainAccount(ctx context.Context, params oas.ExecGetMethodForBlockchainAccountParams) (*oas.MethodExecutionResult, error) {
@@ -140,7 +193,21 @@ func (h *Handler) ExecGetMethodForBlockchainAccount(ctx context.Context, params 
 	if err != nil {
 		return nil, toError(http.StatusBadRequest, err)
 	}
-	var stack tlb.VmStack
+	contract, err := h.storage.GetContract(ctx, account.ID)
+	if err != nil {
+		if errors.Is(err, core.ErrEntityNotFound) {
+			return nil, toError(http.StatusNotFound, err)
+		}
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	key, err := getMethodCacheKey(account.ID, params.MethodName, contract.LastTransactionLt, params.Args)
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	if result, ok := h.getMethodsCache.Get(key); ok {
+		return result, nil
+	}
+	stack := make([]tlb.VmStackValue, 0, len(params.Args))
 	for _, p := range params.Args {
 		r, err := stringToTVMStackRecord(p)
 		if err != nil {
@@ -148,6 +215,10 @@ func (h *Handler) ExecGetMethodForBlockchainAccount(ctx context.Context, params 
 		}
 		stack = append(stack, r)
 	}
+	// RunSmcMethodByID fetches the contract from the storage on its own,
+	// and it can happen that the contract has been changed and has another lt,
+	// in this case, we get a correct result from the executor,
+	// but we update a previous cache entry that won't be used anymore.
 	exitCode, stack, err := h.executor.RunSmcMethodByID(ctx, account.ID, utils.MethodIdFromName(params.MethodName), stack)
 	if err != nil {
 		if errors.Is(err, core.ErrEntityNotFound) {
@@ -178,36 +249,42 @@ func (h *Handler) ExecGetMethodForBlockchainAccount(ctx context.Context, params 
 			break
 		}
 	}
+	h.getMethodsCache.Set(key, &result)
 	return &result, nil
 }
 
 func (h *Handler) SearchAccounts(ctx context.Context, params oas.SearchAccountsParams) (*oas.FoundAccounts, error) {
-	accounts := h.addressBook.SearchAttachedAccountsByPrefix(params.Name)
-	var (
-		response           oas.FoundAccounts
-		mapOfFoundAccounts = make(map[tongo.AccountID]addressbook.AttachedAccount)
-	)
-	for _, account := range accounts {
-		accountID, err := tongo.ParseAddress(account.Wallet)
+	attachedAccounts := h.addressBook.SearchAttachedAccountsByPrefix(params.Name)
+	parsedAccounts := make(map[tongo.AccountID]addressbook.AttachedAccount)
+	for _, account := range attachedAccounts {
+		parsed, err := tongo.ParseAddress(account.Wallet)
 		if err != nil {
 			continue
 		}
 		if account.Symbol != "" {
-			if h.spamFilter.IsJettonBlacklisted(accountID.ID, account.Symbol) {
+			trust := h.spamFilter.JettonTrust(parsed.ID, account.Symbol, account.Name, account.Preview)
+			if trust == core.TrustBlacklist {
 				continue
 			}
 		}
-		mapOfFoundAccounts[accountID.ID] = account
+		parsedAccounts[parsed.ID] = account
 	}
-	for _, account := range mapOfFoundAccounts {
-		response.Addresses = append(response.Addresses, oas.FoundAccountsAddressesItem{
+	accounts := maps.Values(parsedAccounts)
+	sort.Slice(accounts, func(i, j int) bool {
+		if accounts[i].Weight == accounts[j].Weight {
+			return len(accounts[i].Name) < len(accounts[j].Name)
+		}
+		return accounts[i].Weight > accounts[j].Weight
+	})
+	converted := make([]oas.FoundAccountsAddressesItem, len(accounts))
+	for idx, account := range accounts {
+		converted[idx] = oas.FoundAccountsAddressesItem{
 			Address: account.Wallet,
 			Name:    account.Name,
 			Preview: account.Preview,
-		})
+		}
 	}
-
-	return &response, nil
+	return &oas.FoundAccounts{Addresses: converted}, nil
 }
 
 // ReindexAccount updates internal cache for a particular account.
@@ -260,7 +337,7 @@ func (h *Handler) GetAccountDnsExpiring(ctx context.Context, params oas.GetAccou
 		if dns.DnsItem != nil {
 			for _, n := range nfts {
 				if n.Address == dns.DnsItem.Address {
-					dei.DNSItem = oas.NewOptNftItem(convertNFT(ctx, n, h.addressBook, h.metaCache))
+					dei.DNSItem = oas.NewOptNftItem(h.convertNFT(ctx, n, h.addressBook, h.metaCache))
 					break
 				}
 			}
@@ -280,12 +357,21 @@ func (h *Handler) GetAccountPublicKey(ctx context.Context, params oas.GetAccount
 		return nil, toError(http.StatusBadRequest, err)
 	}
 	pubKey, err := h.storage.GetWalletPubKey(ctx, account.ID)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
 	if err != nil {
 		state, err := h.storage.GetRawAccount(ctx, account.ID)
+		if errors.Is(err, core.ErrEntityNotFound) {
+			return nil, toError(http.StatusNotFound, err)
+		}
 		if err != nil {
 			return nil, toError(http.StatusInternalServerError, err)
 		}
 		pubKey, err = pubkeyFromCodeData(state.Code, state.Data)
+		if errors.Is(err, unknownWalletVersionError) {
+			return nil, toError(http.StatusBadRequest, err)
+		}
 		if err != nil {
 			return nil, toError(http.StatusInternalServerError, err)
 		}
@@ -326,19 +412,17 @@ func (h *Handler) GetAccountTraces(ctx context.Context, params oas.GetAccountTra
 	if err != nil {
 		return nil, toError(http.StatusBadRequest, err)
 	}
-	traceIDs, err := h.storage.SearchTraces(ctx, account.ID, params.Limit.Value, nil, nil, nil, false)
+	traceIDs, err := h.storage.SearchTraces(ctx, account.ID, params.Limit.Value, optIntToPointer(params.BeforeLt), nil, nil, false)
 	if err != nil && !errors.Is(err, core.ErrEntityNotFound) {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	var traces oas.TraceIDs
+	traces := oas.TraceIDs{
+		Traces: make([]oas.TraceID, 0, len(traceIDs)),
+	}
 	for _, traceID := range traceIDs {
-		trace, err := h.storage.GetTrace(ctx, traceID)
-		if err != nil {
-			return nil, toError(http.StatusInternalServerError, err)
-		}
 		traces.Traces = append(traces.Traces, oas.TraceID{
-			ID:    trace.Hash.Hex(),
-			Utime: trace.Lt,
+			ID:    traceID.Hash.Hex(),
+			Utime: int64(traceID.Lt),
 		})
 	}
 	return &traces, nil
@@ -412,7 +496,35 @@ func (h *Handler) BlockchainAccountInspect(ctx context.Context, params oas.Block
 	return &resp, nil
 }
 
+func (h *Handler) GetAccountMultisigs(ctx context.Context, params oas.GetAccountMultisigsParams) (*oas.Multisigs, error) {
+	accountID, err := ton.ParseAccountID(params.AccountID)
+	if err != nil {
+		return nil, toError(http.StatusBadRequest, err)
+	}
+	multisigs, err := h.storage.GetAccountMultisigs(ctx, accountID)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	var converted []oas.Multisig
+	for _, multisig := range multisigs {
+		oasMultisig, err := h.convertMultisig(ctx, multisig)
+		if err != nil {
+			return nil, toError(http.StatusInternalServerError, err)
+		}
+		converted = append(converted, *oasMultisig)
+	}
+	return &oas.Multisigs{Multisigs: converted}, nil
+}
+
+var unknownWalletVersionError = fmt.Errorf("unknown wallet version")
+
 func pubkeyFromCodeData(code, data []byte) ([]byte, error) {
+	if len(code) == 0 {
+		return nil, unknownWalletVersionError
+	}
 	cells, err := boc.DeserializeBoc(code)
 	if err != nil {
 		return nil, err
@@ -426,7 +538,7 @@ func pubkeyFromCodeData(code, data []byte) ([]byte, error) {
 	}
 	ver, ok := walletTongo.GetVerByCodeHash([32]byte(codeHash))
 	if !ok {
-		return nil, fmt.Errorf("unknown wallet version")
+		return nil, unknownWalletVersionError
 	}
 	switch ver {
 	case walletTongo.V3R1:
@@ -441,7 +553,7 @@ func pubkeyFromCodeData(code, data []byte) ([]byte, error) {
 		}
 		return dataBody.PublicKey[:], nil
 	default:
-		return nil, fmt.Errorf("unknown wallet version")
+		return nil, unknownWalletVersionError
 	}
 }
 

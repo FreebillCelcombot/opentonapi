@@ -6,15 +6,15 @@ import (
 	"sync"
 
 	"github.com/go-faster/errors"
-	"github.com/tonkeeper/opentonapi/pkg/blockchain"
 	"github.com/tonkeeper/opentonapi/pkg/chainstate"
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/opentonapi/pkg/rates"
-	"github.com/tonkeeper/opentonapi/pkg/spam"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/contract/dns"
 	"github.com/tonkeeper/tongo/tep64"
+	"github.com/tonkeeper/tongo/ton"
 	"github.com/tonkeeper/tongo/tonconnect"
+	"github.com/tonkeeper/tongo/tvm"
 	"go.uber.org/zap"
 
 	"github.com/tonkeeper/opentonapi/pkg/addressbook"
@@ -37,22 +37,32 @@ type Handler struct {
 	state       chainState
 	msgSender   messageSender
 	executor    executor
+	gasless     Gasless
+
 	limits      Limits
-	spamFilter  spamFilter
+	spamFilter  SpamFilter
 	ratesSource ratesSource
 	metaCache   metadataCache
 	tonConnect  *tonconnect.Server
 
 	// mempoolEmulate contains results of emulation of messages that are in the mempool.
 	mempoolEmulate mempoolEmulate
-	// emulationCh is used to send emulation results to mempool subscribers.
-	emulationCh chan<- blockchain.ExtInMsgCopy
 	// ctxToDetails converts a request context to a details instance.
 	ctxToDetails ctxToDetails
 
+	// mempoolEmulateIgnoreAccounts, we don't track pending transactions for this list of accounts.
+	mempoolEmulateIgnoreAccounts map[tongo.AccountID]struct{}
+
+	// need to blacklist BoCs for avoiding spamming
+	blacklistedBocCache cache.Cache[[32]byte, struct{}]
+
+	// getMethodsCache contains results of methods.
+	getMethodsCache cache.Cache[string, *oas.MethodExecutionResult]
+
 	// mu protects "dns".
-	mu  sync.Mutex
-	dns *dns.DNS // todo: update when blockchain config changes
+	mu         sync.Mutex
+	dns        *dns.DNS // todo: update when blockchain config changes
+	configPool *sync.Pool
 }
 
 func (h *Handler) NewError(ctx context.Context, err error) *oas.ErrorStatusCode {
@@ -67,11 +77,11 @@ type Options struct {
 	msgSender        messageSender
 	executor         executor
 	limits           Limits
-	spamFilter       spamFilter
+	spamFilter       SpamFilter
 	ratesSource      ratesSource
 	tonConnectSecret string
-	emulationCh      chan<- blockchain.ExtInMsgCopy
 	ctxToDetails     ctxToDetails
+	gasless          Gasless
 }
 
 type Option func(o *Options)
@@ -93,13 +103,6 @@ func WithAddressBook(book addressBook) Option {
 	}
 }
 
-// WithEmulationChannel configures a channel that will be used to send emulation results to mempool subscribers.
-func WithEmulationChannel(ch chan<- blockchain.ExtInMsgCopy) Option {
-	return func(o *Options) {
-		o.emulationCh = ch
-	}
-}
-
 func WithMessageSender(msgSender messageSender) Option {
 	return func(o *Options) {
 		o.msgSender = msgSender
@@ -118,7 +121,7 @@ func WithLimits(limits Limits) Option {
 	}
 }
 
-func WithSpamFilter(spamFilter spamFilter) Option {
+func WithSpamFilter(spamFilter SpamFilter) Option {
 	return func(o *Options) {
 		o.spamFilter = spamFilter
 	}
@@ -142,6 +145,12 @@ func WithContextToDetails(ctxToDetails ctxToDetails) Option {
 	}
 }
 
+func WithGasless(gasless Gasless) Option {
+	return func(o *Options) {
+		o.gasless = gasless
+	}
+}
+
 func NewHandler(logger *zap.Logger, opts ...Option) (*Handler, error) {
 	options := &Options{}
 	for _, o := range opts {
@@ -159,31 +168,29 @@ func NewHandler(logger *zap.Logger, opts ...Option) (*Handler, error) {
 	if options.chainState == nil {
 		options.chainState = chainstate.NewChainState(options.storage)
 	}
-	if options.spamFilter == nil {
-		options.spamFilter = spam.NewNoOpSpamFilter()
-	}
 	if options.ratesSource == nil {
-		options.ratesSource = rates.Mock{Storage: options.storage}
+		options.ratesSource = rates.Mock{}
 	}
 	if options.executor == nil {
 		return nil, fmt.Errorf("executor is not configured")
-	}
-	if options.emulationCh == nil {
-		emulationCh := make(chan blockchain.ExtInMsgCopy, 100)
-		options.emulationCh = emulationCh
-		go func() {
-			for {
-				select {
-				case <-emulationCh:
-					// drop it
-				}
-			}
-		}()
 	}
 	if options.ctxToDetails == nil {
 		options.ctxToDetails = func(ctx context.Context) any {
 			return nil
 		}
+	}
+	configBase64, err := options.storage.TrimmedConfigBase64()
+	if err != nil {
+		return nil, err
+	}
+	configPool := &sync.Pool{
+		New: func() interface{} {
+			config, err := tvm.CreateConfig(configBase64)
+			if err != nil {
+				return nil
+			}
+			return config
+		},
 	}
 	tonConnect, err := tonconnect.NewTonConnect(options.executor, options.tonConnectSecret)
 	if err != nil {
@@ -198,8 +205,8 @@ func NewHandler(logger *zap.Logger, opts ...Option) (*Handler, error) {
 		executor:     options.executor,
 		limits:       options.limits,
 		spamFilter:   options.spamFilter,
-		emulationCh:  options.emulationCh,
 		ctxToDetails: options.ctxToDetails,
+		gasless:      options.gasless,
 		ratesSource:  rates.InitCalculator(options.ratesSource),
 		metaCache: metadataCache{
 			collectionsCache: cache.NewLRUCache[tongo.AccountID, tep64.Metadata](10000, "nft_metadata_cache"),
@@ -207,10 +214,16 @@ func NewHandler(logger *zap.Logger, opts ...Option) (*Handler, error) {
 			storage:          options.storage,
 		},
 		mempoolEmulate: mempoolEmulate{
-			traces:         cache.NewLRUCache[string, *core.Trace](10000, "mempool_traces_cache"),
-			accountsTraces: cache.NewLRUCache[tongo.AccountID, []string](10000, "accounts_traces_cache"),
+			traces:         cache.NewLRUCache[ton.Bits256, *core.Trace](10000, "mempool_traces_cache"),
+			accountsTraces: cache.NewLRUCache[tongo.AccountID, []ton.Bits256](10000, "accounts_traces_cache"),
 		},
-		tonConnect: tonConnect,
+		mempoolEmulateIgnoreAccounts: map[tongo.AccountID]struct{}{
+			tongo.MustParseAddress("0:0000000000000000000000000000000000000000000000000000000000000000").ID: {},
+		},
+		blacklistedBocCache: cache.NewLRUCache[[32]byte, struct{}](100000, "blacklisted_boc_cache"),
+		getMethodsCache:     cache.NewLRUCache[string, *oas.MethodExecutionResult](100000, "get_methods_cache"),
+		tonConnect:          tonConnect,
+		configPool:          configPool,
 	}, nil
 }
 
@@ -218,7 +231,7 @@ func (h *Handler) GetJettonNormalizedMetadata(ctx context.Context, master tongo.
 	meta, _ := h.metaCache.getJettonMeta(ctx, master)
 	// TODO: should we ignore the second returned value?
 	if info, ok := h.addressBook.GetJettonInfoByAddress(master); ok {
-		return NormalizeMetadata(meta, &info, false)
+		return NormalizeMetadata(meta, &info, core.TrustNone)
 	}
-	return NormalizeMetadata(meta, nil, h.spamFilter.IsJettonBlacklisted(master, meta.Symbol))
+	return NormalizeMetadata(meta, nil, h.spamFilter.JettonTrust(master, meta.Symbol, meta.Name, meta.Image))
 }

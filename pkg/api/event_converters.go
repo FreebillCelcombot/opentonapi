@@ -5,13 +5,13 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math/big"
+	"sort"
 	"strings"
 
 	"github.com/tonkeeper/tongo/ton"
 
 	"github.com/tonkeeper/opentonapi/pkg/references"
 
-	rules "github.com/tonkeeper/scam_backoffice_rules"
 	"github.com/tonkeeper/tongo"
 	"golang.org/x/exp/slices"
 
@@ -44,10 +44,17 @@ func distinctAccounts(skip *tongo.AccountID, book addressBook, accounts ...*tong
 	return result
 }
 
-func convertTrace(t core.Trace, book addressBook) oas.Trace {
-	trace := oas.Trace{Transaction: convertTransaction(t.Transaction, book), Interfaces: g.ToStrings(t.AccountInterfaces)}
+func convertTrace(t *core.Trace, book addressBook) oas.Trace {
+	trace := oas.Trace{Transaction: convertTransaction(t.Transaction, t.AccountInterfaces, book), Interfaces: g.ToStrings(t.AccountInterfaces)}
+
+	sort.Slice(t.Children, func(i, j int) bool {
+		if t.Children[i].InMsg == nil || t.Children[j].InMsg == nil {
+			return false
+		}
+		return t.Children[i].InMsg.CreatedLt < t.Children[j].InMsg.CreatedLt
+	})
 	for _, c := range t.Children {
-		trace.Children = append(trace.Children, convertTrace(*c, book))
+		trace.Children = append(trace.Children, convertTrace(c, book))
 	}
 	return trace
 }
@@ -61,7 +68,7 @@ func (h *Handler) convertRisk(ctx context.Context, risk wallet.Risk, walletAddre
 		Nfts:    nil,
 	}
 	if len(risk.Jettons) > 0 {
-		wallets, err := h.storage.GetJettonWalletsByOwnerAddress(ctx, walletAddress)
+		wallets, err := h.storage.GetJettonWalletsByOwnerAddress(ctx, walletAddress, nil, true)
 		if err != nil {
 			return oas.Risk{}, err
 		}
@@ -86,7 +93,7 @@ func (h *Handler) convertRisk(ctx context.Context, risk wallet.Risk, walletAddre
 			return oas.Risk{}, err
 		}
 		for _, item := range items {
-			nft := convertNFT(ctx, item, h.addressBook, h.metaCache)
+			nft := h.convertNFT(ctx, item, h.addressBook, h.metaCache)
 			oasRisk.Nfts = append(oasRisk.Nfts, nft)
 		}
 	}
@@ -115,14 +122,8 @@ func signedValue(value string, viewer *tongo.AccountID, source, destination tong
 	return value
 }
 
-func (h *Handler) convertActionTonTransfer(t *bath.TonTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptTonTransferAction, oas.ActionSimplePreview, bool) {
-	var spamDetected bool
-	if t.Amount < int64(ton.OneTON) && t.Comment != nil {
-		if spamAction := rules.CheckAction(h.spamFilter.GetRules(), *t.Comment); spamAction == rules.Drop {
-			*t.Comment = ""
-			spamDetected = true
-		}
-	}
+func (h *Handler) convertActionTonTransfer(t *bath.TonTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptTonTransferAction, oas.ActionSimplePreview) {
+
 	var action oas.OptTonTransferAction
 	action.SetTo(oas.TonTransferAction{
 		Amount:           t.Amount,
@@ -152,16 +153,10 @@ func (h *Handler) convertActionTonTransfer(t *bath.TonTransferAction, acceptLang
 		Accounts: distinctAccounts(viewer, h.addressBook, &t.Sender, &t.Recipient),
 		Value:    oas.NewOptString(value),
 	}
-	return action, simplePreview, spamDetected
+	return action, simplePreview
 }
 
-func (h *Handler) convertActionNftTransfer(t *bath.NftTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptNftItemTransferAction, oas.ActionSimplePreview, bool) {
-	var spamDetected bool
-	if t.Comment != nil {
-		if spamAction := rules.CheckAction(h.spamFilter.GetRules(), *t.Comment); spamAction == rules.Drop {
-			spamDetected = true
-		}
-	}
+func (h *Handler) convertActionNftTransfer(t *bath.NftTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptNftItemTransferAction, oas.ActionSimplePreview) {
 	var action oas.OptNftItemTransferAction
 	action.SetTo(oas.NftItemTransferAction{
 		Nft:              t.Nft.ToRaw(),
@@ -181,16 +176,10 @@ func (h *Handler) convertActionNftTransfer(t *bath.NftTransferAction, acceptLang
 		Accounts: distinctAccounts(viewer, h.addressBook, t.Recipient, t.Sender, &t.Nft),
 		Value:    oas.NewOptString(fmt.Sprintf("1 NFT")),
 	}
-	return action, simplePreview, spamDetected
+	return action, simplePreview
 }
 
-func (h *Handler) convertActionJettonTransfer(ctx context.Context, t *bath.JettonTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptJettonTransferAction, oas.ActionSimplePreview, bool) {
-	var spamDetected bool
-	if t.Comment != nil {
-		if spamAction := rules.CheckAction(h.spamFilter.GetRules(), *t.Comment); spamAction == rules.Drop {
-			spamDetected = true
-		}
-	}
+func (h *Handler) convertActionJettonTransfer(ctx context.Context, t *bath.JettonTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptJettonTransferAction, oas.ActionSimplePreview) {
 	meta := h.GetJettonNormalizedMetadata(ctx, t.Jetton)
 	preview := jettonPreview(t.Jetton, meta)
 	var action oas.OptJettonTransferAction
@@ -204,7 +193,9 @@ func (h *Handler) convertActionJettonTransfer(ctx context.Context, t *bath.Jetto
 		Comment:          g.Opt(t.Comment),
 		EncryptedComment: convertEncryptedComment(t.EncryptedComment),
 	})
-	amount := Scale(t.Amount, meta.Decimals).String()
+	amount := Scale(t.Amount, meta.Decimals)
+	amountString := amount.String()
+
 	simplePreview := oas.ActionSimplePreview{
 		Name: "Jetton Transfer",
 		Description: i18n.T(acceptLanguage, i18n.C{
@@ -213,17 +204,17 @@ func (h *Handler) convertActionJettonTransfer(ctx context.Context, t *bath.Jetto
 				Other: "Transferring {{.Value}} {{.JettonName}}",
 			},
 			TemplateData: i18n.Template{
-				"Value":      amount,
+				"Value":      amountString,
 				"JettonName": meta.Name,
 			},
 		}),
 		Accounts: distinctAccounts(viewer, h.addressBook, t.Recipient, t.Sender, &t.Jetton),
-		Value:    oas.NewOptString(fmt.Sprintf("%v %v", amount, meta.Name)),
+		Value:    oas.NewOptString(fmt.Sprintf("%v %v", amountString, meta.Name)),
 	}
 	if len(preview.Image) > 0 {
 		simplePreview.ValueImage = oas.NewOptString(preview.Image)
 	}
-	return action, simplePreview, spamDetected
+	return action, simplePreview
 }
 
 func (h *Handler) convertActionJettonMint(ctx context.Context, m *bath.JettonMintAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptJettonMintAction, oas.ActionSimplePreview) {
@@ -255,6 +246,63 @@ func (h *Handler) convertActionJettonMint(ctx context.Context, m *bath.JettonMin
 	}
 	if len(preview.Image) > 0 {
 		simplePreview.ValueImage = oas.NewOptString(preview.Image)
+	}
+	return action, simplePreview
+}
+
+func (h *Handler) convertActionInscriptionMint(ctx context.Context, m *bath.InscriptionMintAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptInscriptionMintAction, oas.ActionSimplePreview) {
+	var action oas.OptInscriptionMintAction
+	action.SetTo(oas.InscriptionMintAction{
+		Recipient: convertAccountAddress(m.Minter, h.addressBook),
+		Amount:    fmt.Sprintf("%v", m.Amount),
+		Type:      oas.InscriptionMintActionType(m.Type),
+		Ticker:    m.Ticker,
+		Decimals:  9,
+	})
+	amount := fmt.Sprintf("%v", m.Amount/1_000_000_000)
+	simplePreview := oas.ActionSimplePreview{
+		Name: "Inscription Mint",
+		Description: i18n.T(acceptLanguage, i18n.C{
+			DefaultMessage: &i18n.M{
+				ID:    "inscriptionMintAction",
+				Other: "Minting {{.Value}} {{.Ticker}}",
+			},
+			TemplateData: i18n.Template{
+				"Value":  amount,
+				"Ticker": m.Ticker,
+			},
+		}),
+		Accounts: distinctAccounts(viewer, h.addressBook, &m.Minter),
+		Value:    oas.NewOptString(fmt.Sprintf("%v %v", amount, m.Ticker)),
+	}
+	return action, simplePreview
+}
+
+func (h *Handler) convertActionInscriptionTransfer(ctx context.Context, t *bath.InscriptionTransferAction, acceptLanguage string, viewer *tongo.AccountID) (oas.OptInscriptionTransferAction, oas.ActionSimplePreview) {
+	var action oas.OptInscriptionTransferAction
+	action.SetTo(oas.InscriptionTransferAction{
+		Recipient: convertAccountAddress(t.Dst, h.addressBook),
+		Sender:    convertAccountAddress(t.Src, h.addressBook),
+		Amount:    fmt.Sprintf("%v", t.Amount),
+		Type:      oas.InscriptionTransferActionType(t.Type),
+		Ticker:    t.Ticker,
+		Decimals:  9,
+	})
+	amount := fmt.Sprintf("%v", t.Amount/1_000_000_000)
+	simplePreview := oas.ActionSimplePreview{
+		Name: "Inscription Transfer",
+		Description: i18n.T(acceptLanguage, i18n.C{
+			DefaultMessage: &i18n.M{
+				ID:    "inscriptionTransferAction",
+				Other: "Transferring {{.Value}} {{.Ticker}}",
+			},
+			TemplateData: i18n.Template{
+				"Value":  amount,
+				"Ticker": t.Ticker,
+			},
+		}),
+		Accounts: distinctAccounts(viewer, h.addressBook, &t.Src, &t.Dst),
+		Value:    oas.NewOptString(fmt.Sprintf("%v %v", amount, t.Ticker)),
 	}
 	return action, simplePreview
 }
@@ -364,11 +412,14 @@ func (h *Handler) convertDomainRenew(ctx context.Context, d *bath.DnsRenewAction
 	return action, simplePreview
 }
 
-func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a bath.Action, acceptLanguage oas.OptString) (oas.Action, bool, error) {
+func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a bath.Action, acceptLanguage oas.OptString) (oas.Action, error) {
 	action := oas.Action{
-		Type: oas.ActionType(a.Type),
+		Type:             oas.ActionType(a.Type),
+		BaseTransactions: make([]string, len(a.BaseTransactions)),
 	}
-	var spamDetected bool
+	for i, t := range a.BaseTransactions {
+		action.BaseTransactions[i] = t.Hex()
+	}
 	if a.Success {
 		action.Status = oas.ActionStatusOk
 	} else {
@@ -381,11 +432,11 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 	}
 	switch a.Type {
 	case bath.TonTransfer:
-		action.TonTransfer, action.SimplePreview, spamDetected = h.convertActionTonTransfer(a.TonTransfer, acceptLanguage.Value, viewer)
+		action.TonTransfer, action.SimplePreview = h.convertActionTonTransfer(a.TonTransfer, acceptLanguage.Value, viewer)
 	case bath.NftItemTransfer:
-		action.NftItemTransfer, action.SimplePreview, spamDetected = h.convertActionNftTransfer(a.NftItemTransfer, acceptLanguage.Value, viewer)
+		action.NftItemTransfer, action.SimplePreview = h.convertActionNftTransfer(a.NftItemTransfer, acceptLanguage.Value, viewer)
 	case bath.JettonTransfer:
-		action.JettonTransfer, action.SimplePreview, spamDetected = h.convertActionJettonTransfer(ctx, a.JettonTransfer, acceptLanguage.Value, viewer)
+		action.JettonTransfer, action.SimplePreview = h.convertActionJettonTransfer(ctx, a.JettonTransfer, acceptLanguage.Value, viewer)
 	case bath.JettonMint:
 		action.JettonMint, action.SimplePreview = h.convertActionJettonMint(ctx, a.JettonMint, acceptLanguage.Value, viewer)
 	case bath.JettonBurn:
@@ -416,6 +467,10 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 			Accounts: distinctAccounts(viewer, h.addressBook, &a.JettonBurn.Sender, &a.JettonBurn.Jetton),
 			Value:    oas.NewOptString(fmt.Sprintf("%v %v", amount, meta.Name)),
 		}
+	case bath.InscriptionMint:
+		action.InscriptionMint, action.SimplePreview = h.convertActionInscriptionMint(ctx, a.InscriptionMint, acceptLanguage.Value, viewer)
+	case bath.InscriptionTransfer:
+		action.InscriptionTransfer, action.SimplePreview = h.convertActionInscriptionTransfer(ctx, a.InscriptionTransfer, acceptLanguage.Value, viewer)
 	case bath.Subscription:
 		action.Subscribe.SetTo(oas.SubscriptionAction{
 			Amount:       a.Subscription.Amount,
@@ -472,14 +527,14 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 		value := i18n.FormatTONs(price)
 		items, err := h.storage.GetNFTs(ctx, []tongo.AccountID{a.NftPurchase.Nft})
 		if err != nil {
-			return oas.Action{}, false, err
+			return oas.Action{}, err
 		}
 		var nft oas.NftItem
 		var nftImage string
 		var name string
 		if len(items) == 1 {
 			// opentonapi doesn't implement GetNFTs() now
-			nft = convertNFT(ctx, items[0], h.addressBook, h.metaCache)
+			nft = h.convertNFT(ctx, items[0], h.addressBook, h.metaCache)
 			if len(nft.Previews) > 0 {
 				nftImage = nft.Previews[0].URL
 			}
@@ -606,16 +661,16 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 		if a.AuctionBid.Nft == nil && a.AuctionBid.NftAddress != nil {
 			n, err := h.storage.GetNFTs(ctx, []tongo.AccountID{*a.AuctionBid.NftAddress})
 			if err != nil {
-				return oas.Action{}, false, err
+				return oas.Action{}, err
 			}
 			if len(n) == 1 {
 				a.AuctionBid.Nft = &n[0]
 			}
 		}
 		if a.AuctionBid.Nft == nil {
-			return oas.Action{}, false, fmt.Errorf("nft is nil")
+			return oas.Action{}, fmt.Errorf("nft is nil")
 		}
-		nft.SetTo(convertNFT(ctx, *a.AuctionBid.Nft, h.addressBook, h.metaCache))
+		nft.SetTo(h.convertNFT(ctx, *a.AuctionBid.Nft, h.addressBook, h.metaCache))
 		action.AuctionBid.SetTo(oas.AuctionBidAction{
 			Amount: oas.Price{
 				Value:     fmt.Sprintf("%v", a.AuctionBid.Amount),
@@ -627,6 +682,8 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 		})
 		if a.AuctionBid.Nft.CollectionAddress != nil && *a.AuctionBid.Nft.CollectionAddress == references.RootTelegram {
 			action.AuctionBid.Value.AuctionType = oas.AuctionBidActionAuctionTypeDNSTg
+		} else if a.AuctionBid.Type != bath.DnsTgAuction {
+			action.AuctionBid.Value.AuctionType = oas.AuctionBidActionAuctionType(a.AuctionBid.Type)
 		}
 		action.SimplePreview = oas.ActionSimplePreview{
 			Name: "Auction bid",
@@ -647,15 +704,8 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 		if a.SmartContractExec.Operation != "" {
 			op = a.SmartContractExec.Operation
 		}
-		switch a.SmartContractExec.Operation {
-		case string(bath.TfUpdateValidatorSet):
-			op = "Update validator set"
-		case string(bath.TfProcessPendingWithdrawRequests):
-			op = "Process pending withdraw requests"
-		case string(bath.TfDepositStakeRequest):
-			op = "Request sending stake to Elector"
-		case string(bath.TfRecoverStakeRequest):
-			op = "Request Elector to recover stake"
+		if op == "JettonCallTo" { //todo: remove after end of april 2024
+			op = "JettonAdminAction"
 		}
 		contractAction := oas.SmartContractAction{
 			Executor:    convertAccountAddress(a.SmartContractExec.Executor, h.addressBook),
@@ -688,7 +738,7 @@ func (h *Handler) convertAction(ctx context.Context, viewer *tongo.AccountID, a 
 		action.DomainRenew, action.SimplePreview = h.convertDomainRenew(ctx, a.DnsRenew, acceptLanguage.Value, viewer)
 
 	}
-	return action, spamDetected, nil
+	return action, nil
 }
 
 func convertAccountValueFlow(accountID tongo.AccountID, flow *bath.AccountValueFlow, book addressBook, previews map[tongo.AccountID]oas.JettonPreview) oas.ValueFlow {
@@ -718,14 +768,13 @@ func (h *Handler) toEvent(ctx context.Context, trace *core.Trace, result *bath.A
 		InProgress: trace.InProgress(),
 	}
 	for i, a := range result.Actions {
-		convertedAction, spamDetected, err := h.convertAction(ctx, nil, a, lang)
+		convertedAction, err := h.convertAction(ctx, nil, a, lang)
 		if err != nil {
 			return oas.Event{}, err
 		}
-		event.IsScam = event.IsScam || spamDetected
 		event.Actions[i] = convertedAction
 	}
-
+	event.IsScam = h.spamFilter.CheckActions(event.Actions, nil)
 	previews := make(map[tongo.AccountID]oas.JettonPreview)
 	for _, flow := range result.ValueFlow.Accounts {
 		for jettonMaster := range flow.Jettons {
@@ -742,6 +791,48 @@ func (h *Handler) toEvent(ctx context.Context, trace *core.Trace, result *bath.A
 	return event, nil
 }
 
+func createUnknownAction(desc string, accounts []oas.AccountAddress) oas.Action {
+	return oas.Action{
+		Type:   oas.ActionTypeUnknown,
+		Status: oas.ActionStatusOk,
+		SimplePreview: oas.ActionSimplePreview{
+			Name:        "Unknown",
+			Description: desc,
+			Accounts:    accounts,
+		},
+	}
+}
+
+func (h *Handler) toAccountEventForLongTrace(account tongo.AccountID, traceID core.TraceID) oas.AccountEvent {
+	e := oas.AccountEvent{
+		EventID:   traceID.Hash.Hex(),
+		Account:   convertAccountAddress(account, h.addressBook),
+		Timestamp: traceID.UTime,
+		IsScam:    false,
+		Lt:        int64(traceID.Lt),
+		// TODO: we don't know it InProgress if trace is long.
+		InProgress: false,
+		Actions: []oas.Action{
+			createUnknownAction("Event is too big.", []oas.AccountAddress{convertAccountAddress(account, h.addressBook)}),
+		},
+	}
+	return e
+}
+func (h *Handler) toUnknownAccountEvent(account tongo.AccountID, traceID core.TraceID) oas.AccountEvent {
+	e := oas.AccountEvent{
+		EventID:    traceID.Hash.Hex(),
+		Account:    convertAccountAddress(account, h.addressBook),
+		Timestamp:  traceID.UTime,
+		IsScam:     false,
+		Lt:         int64(traceID.Lt),
+		InProgress: false,
+		Actions: []oas.Action{
+			createUnknownAction("Some error in indexer", []oas.AccountAddress{convertAccountAddress(account, h.addressBook)}),
+		},
+	}
+	return e
+}
+
 func (h *Handler) toAccountEvent(ctx context.Context, account tongo.AccountID, trace *core.Trace, result *bath.ActionsList, lang oas.OptString, subjectOnly bool) (oas.AccountEvent, error) {
 	e := oas.AccountEvent{
 		EventID:    trace.Hash.Hex(),
@@ -753,28 +844,22 @@ func (h *Handler) toAccountEvent(ctx context.Context, account tongo.AccountID, t
 		Extra:      result.Extra(account),
 	}
 	for _, a := range result.Actions {
-		convertedAction, spamDetected, err := h.convertAction(ctx, &account, a, lang)
-		if err != nil {
-			return oas.AccountEvent{}, err
-		}
-		if !e.IsScam && spamDetected {
-			e.IsScam = true
-		}
 		if subjectOnly && !a.IsSubject(account) {
 			continue
 		}
+		convertedAction, err := h.convertAction(ctx, &account, a, lang)
+		if err != nil {
+			return oas.AccountEvent{}, err
+		}
 		e.Actions = append(e.Actions, convertedAction)
 	}
+	if h.spamFilter != nil {
+		e.IsScam = h.spamFilter.CheckActions(e.Actions, &account)
+	}
 	if len(e.Actions) == 0 {
-		e.Actions = []oas.Action{{
-			Type:   oas.ActionTypeUnknown,
-			Status: oas.ActionStatusOk,
-			SimplePreview: oas.ActionSimplePreview{
-				Name:        "Unknown",
-				Description: "Something happened but we don't understand what.",
-				Accounts:    []oas.AccountAddress{convertAccountAddress(account, h.addressBook)},
-			},
-		}}
+		e.Actions = []oas.Action{
+			createUnknownAction("Something happened but we don't understand what.", []oas.AccountAddress{convertAccountAddress(account, h.addressBook)}),
+		}
 	}
 	return e, nil
 }

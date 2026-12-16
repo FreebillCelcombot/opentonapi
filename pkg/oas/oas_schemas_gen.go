@@ -67,17 +67,19 @@ func (s *AccStatusChange) UnmarshalText(data []byte) error {
 type Account struct {
 	Address string `json:"address"`
 	Balance int64  `json:"balance"`
+	// {'USD': 1, 'IDR': 1000}.
+	CurrenciesBalance OptAccountCurrenciesBalance `json:"currencies_balance"`
 	// Unix timestamp.
-	LastActivity int64     `json:"last_activity"`
-	Status       string    `json:"status"`
-	Interfaces   []string  `json:"interfaces"`
-	Name         OptString `json:"name"`
-	IsScam       OptBool   `json:"is_scam"`
-	Icon         OptString `json:"icon"`
-	MemoRequired OptBool   `json:"memo_required"`
-	GetMethods   []string  `json:"get_methods"`
-	IsSuspended  OptBool   `json:"is_suspended"`
-	IsWallet     bool      `json:"is_wallet"`
+	LastActivity int64         `json:"last_activity"`
+	Status       AccountStatus `json:"status"`
+	Interfaces   []string      `json:"interfaces"`
+	Name         OptString     `json:"name"`
+	IsScam       OptBool       `json:"is_scam"`
+	Icon         OptString     `json:"icon"`
+	MemoRequired OptBool       `json:"memo_required"`
+	GetMethods   []string      `json:"get_methods"`
+	IsSuspended  OptBool       `json:"is_suspended"`
+	IsWallet     bool          `json:"is_wallet"`
 }
 
 // GetAddress returns the value of Address.
@@ -90,13 +92,18 @@ func (s *Account) GetBalance() int64 {
 	return s.Balance
 }
 
+// GetCurrenciesBalance returns the value of CurrenciesBalance.
+func (s *Account) GetCurrenciesBalance() OptAccountCurrenciesBalance {
+	return s.CurrenciesBalance
+}
+
 // GetLastActivity returns the value of LastActivity.
 func (s *Account) GetLastActivity() int64 {
 	return s.LastActivity
 }
 
 // GetStatus returns the value of Status.
-func (s *Account) GetStatus() string {
+func (s *Account) GetStatus() AccountStatus {
 	return s.Status
 }
 
@@ -150,13 +157,18 @@ func (s *Account) SetBalance(val int64) {
 	s.Balance = val
 }
 
+// SetCurrenciesBalance sets the value of CurrenciesBalance.
+func (s *Account) SetCurrenciesBalance(val OptAccountCurrenciesBalance) {
+	s.CurrenciesBalance = val
+}
+
 // SetLastActivity sets the value of LastActivity.
 func (s *Account) SetLastActivity(val int64) {
 	s.LastActivity = val
 }
 
 // SetStatus sets the value of Status.
-func (s *Account) SetStatus(val string) {
+func (s *Account) SetStatus(val AccountStatus) {
 	s.Status = val
 }
 
@@ -260,6 +272,18 @@ func (s *AccountAddress) SetIcon(val OptString) {
 // SetIsWallet sets the value of IsWallet.
 func (s *AccountAddress) SetIsWallet(val bool) {
 	s.IsWallet = val
+}
+
+// {'USD': 1, 'IDR': 1000}.
+type AccountCurrenciesBalance map[string]jx.Raw
+
+func (s *AccountCurrenciesBalance) init() AccountCurrenciesBalance {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // An event is built on top of a trace which is a series of transactions caused by one inbound
@@ -549,8 +573,9 @@ type AccountStorageInfo struct {
 	UsedCells       int64 `json:"used_cells"`
 	UsedBits        int64 `json:"used_bits"`
 	UsedPublicCells int64 `json:"used_public_cells"`
-	LastPaid        int64 `json:"last_paid"`
-	DuePayment      int64 `json:"due_payment"`
+	// Time of the last payment.
+	LastPaid   int64 `json:"last_paid"`
+	DuePayment int64 `json:"due_payment"`
 }
 
 // GetUsedCells returns the value of UsedCells.
@@ -640,7 +665,10 @@ type Action struct {
 	JettonSwap            OptJettonSwapAction            `json:"JettonSwap"`
 	SmartContractExec     OptSmartContractAction         `json:"SmartContractExec"`
 	DomainRenew           OptDomainRenewAction           `json:"DomainRenew"`
+	InscriptionTransfer   OptInscriptionTransferAction   `json:"InscriptionTransfer"`
+	InscriptionMint       OptInscriptionMintAction       `json:"InscriptionMint"`
 	SimplePreview         ActionSimplePreview            `json:"simple_preview"`
+	BaseTransactions      []string                       `json:"base_transactions"`
 }
 
 // GetType returns the value of Type.
@@ -743,9 +771,24 @@ func (s *Action) GetDomainRenew() OptDomainRenewAction {
 	return s.DomainRenew
 }
 
+// GetInscriptionTransfer returns the value of InscriptionTransfer.
+func (s *Action) GetInscriptionTransfer() OptInscriptionTransferAction {
+	return s.InscriptionTransfer
+}
+
+// GetInscriptionMint returns the value of InscriptionMint.
+func (s *Action) GetInscriptionMint() OptInscriptionMintAction {
+	return s.InscriptionMint
+}
+
 // GetSimplePreview returns the value of SimplePreview.
 func (s *Action) GetSimplePreview() ActionSimplePreview {
 	return s.SimplePreview
+}
+
+// GetBaseTransactions returns the value of BaseTransactions.
+func (s *Action) GetBaseTransactions() []string {
+	return s.BaseTransactions
 }
 
 // SetType sets the value of Type.
@@ -848,23 +891,45 @@ func (s *Action) SetDomainRenew(val OptDomainRenewAction) {
 	s.DomainRenew = val
 }
 
+// SetInscriptionTransfer sets the value of InscriptionTransfer.
+func (s *Action) SetInscriptionTransfer(val OptInscriptionTransferAction) {
+	s.InscriptionTransfer = val
+}
+
+// SetInscriptionMint sets the value of InscriptionMint.
+func (s *Action) SetInscriptionMint(val OptInscriptionMintAction) {
+	s.InscriptionMint = val
+}
+
 // SetSimplePreview sets the value of SimplePreview.
 func (s *Action) SetSimplePreview(val ActionSimplePreview) {
 	s.SimplePreview = val
 }
 
+// SetBaseTransactions sets the value of BaseTransactions.
+func (s *Action) SetBaseTransactions(val []string) {
+	s.BaseTransactions = val
+}
+
 // Ref: #/components/schemas/ActionPhase
 type ActionPhase struct {
-	Success        bool  `json:"success"`
-	TotalActions   int32 `json:"total_actions"`
-	SkippedActions int32 `json:"skipped_actions"`
-	FwdFees        int64 `json:"fwd_fees"`
-	TotalFees      int64 `json:"total_fees"`
+	Success               bool      `json:"success"`
+	ResultCode            int32     `json:"result_code"`
+	TotalActions          int32     `json:"total_actions"`
+	SkippedActions        int32     `json:"skipped_actions"`
+	FwdFees               int64     `json:"fwd_fees"`
+	TotalFees             int64     `json:"total_fees"`
+	ResultCodeDescription OptString `json:"result_code_description"`
 }
 
 // GetSuccess returns the value of Success.
 func (s *ActionPhase) GetSuccess() bool {
 	return s.Success
+}
+
+// GetResultCode returns the value of ResultCode.
+func (s *ActionPhase) GetResultCode() int32 {
+	return s.ResultCode
 }
 
 // GetTotalActions returns the value of TotalActions.
@@ -887,9 +952,19 @@ func (s *ActionPhase) GetTotalFees() int64 {
 	return s.TotalFees
 }
 
+// GetResultCodeDescription returns the value of ResultCodeDescription.
+func (s *ActionPhase) GetResultCodeDescription() OptString {
+	return s.ResultCodeDescription
+}
+
 // SetSuccess sets the value of Success.
 func (s *ActionPhase) SetSuccess(val bool) {
 	s.Success = val
+}
+
+// SetResultCode sets the value of ResultCode.
+func (s *ActionPhase) SetResultCode(val int32) {
+	s.ResultCode = val
 }
 
 // SetTotalActions sets the value of TotalActions.
@@ -910,6 +985,11 @@ func (s *ActionPhase) SetFwdFees(val int64) {
 // SetTotalFees sets the value of TotalFees.
 func (s *ActionPhase) SetTotalFees(val int64) {
 	s.TotalFees = val
+}
+
+// SetResultCodeDescription sets the value of ResultCodeDescription.
+func (s *ActionPhase) SetResultCodeDescription(val OptString) {
+	s.ResultCodeDescription = val
 }
 
 // Shortly describes what this action is about.
@@ -1047,6 +1127,8 @@ const (
 	ActionTypeElectionsRecoverStake ActionType = "ElectionsRecoverStake"
 	ActionTypeElectionsDepositStake ActionType = "ElectionsDepositStake"
 	ActionTypeDomainRenew           ActionType = "DomainRenew"
+	ActionTypeInscriptionTransfer   ActionType = "InscriptionTransfer"
+	ActionTypeInscriptionMint       ActionType = "InscriptionMint"
 	ActionTypeUnknown               ActionType = "Unknown"
 )
 
@@ -1071,6 +1153,8 @@ func (ActionType) AllValues() []ActionType {
 		ActionTypeElectionsRecoverStake,
 		ActionTypeElectionsDepositStake,
 		ActionTypeDomainRenew,
+		ActionTypeInscriptionTransfer,
+		ActionTypeInscriptionMint,
 		ActionTypeUnknown,
 	}
 }
@@ -1113,6 +1197,10 @@ func (s ActionType) MarshalText() ([]byte, error) {
 	case ActionTypeElectionsDepositStake:
 		return []byte(s), nil
 	case ActionTypeDomainRenew:
+		return []byte(s), nil
+	case ActionTypeInscriptionTransfer:
+		return []byte(s), nil
+	case ActionTypeInscriptionMint:
 		return []byte(s), nil
 	case ActionTypeUnknown:
 		return []byte(s), nil
@@ -1177,6 +1265,12 @@ func (s *ActionType) UnmarshalText(data []byte) error {
 		return nil
 	case ActionTypeDomainRenew:
 		*s = ActionTypeDomainRenew
+		return nil
+	case ActionTypeInscriptionTransfer:
+		*s = ActionTypeInscriptionTransfer
+		return nil
+	case ActionTypeInscriptionMint:
+		*s = ActionTypeInscriptionMint
 		return nil
 	case ActionTypeUnknown:
 		*s = ActionTypeUnknown
@@ -1646,25 +1740,25 @@ func (s *BlockParamLimits) SetHardLimit(val int64) {
 
 // Ref: #/components/schemas/BlockRaw
 type BlockRaw struct {
-	Workchain uint32 `json:"workchain"`
-	Shard     uint64 `json:"shard"`
-	Seqno     uint32 `json:"seqno"`
+	Workchain int32  `json:"workchain"`
+	Shard     string `json:"shard"`
+	Seqno     int32  `json:"seqno"`
 	RootHash  string `json:"root_hash"`
 	FileHash  string `json:"file_hash"`
 }
 
 // GetWorkchain returns the value of Workchain.
-func (s *BlockRaw) GetWorkchain() uint32 {
+func (s *BlockRaw) GetWorkchain() int32 {
 	return s.Workchain
 }
 
 // GetShard returns the value of Shard.
-func (s *BlockRaw) GetShard() uint64 {
+func (s *BlockRaw) GetShard() string {
 	return s.Shard
 }
 
 // GetSeqno returns the value of Seqno.
-func (s *BlockRaw) GetSeqno() uint32 {
+func (s *BlockRaw) GetSeqno() int32 {
 	return s.Seqno
 }
 
@@ -1679,17 +1773,17 @@ func (s *BlockRaw) GetFileHash() string {
 }
 
 // SetWorkchain sets the value of Workchain.
-func (s *BlockRaw) SetWorkchain(val uint32) {
+func (s *BlockRaw) SetWorkchain(val int32) {
 	s.Workchain = val
 }
 
 // SetShard sets the value of Shard.
-func (s *BlockRaw) SetShard(val uint64) {
+func (s *BlockRaw) SetShard(val string) {
 	s.Shard = val
 }
 
 // SetSeqno sets the value of Seqno.
-func (s *BlockRaw) SetSeqno(val uint32) {
+func (s *BlockRaw) SetSeqno(val int32) {
 	s.Seqno = val
 }
 
@@ -1926,6 +2020,7 @@ func (s *BlockchainAccountInspectMethodsItem) SetMethod(val string) {
 
 // Ref: #/components/schemas/BlockchainBlock
 type BlockchainBlock struct {
+	TxQuantity              int            `json:"tx_quantity"`
 	ValueFlow               BlockValueFlow `json:"value_flow"`
 	WorkchainID             int32          `json:"workchain_id"`
 	Shard                   string         `json:"shard"`
@@ -1955,6 +2050,11 @@ type BlockchainBlock struct {
 	OutMsgDescrLength       int64          `json:"out_msg_descr_length"`
 	RandSeed                string         `json:"rand_seed"`
 	CreatedBy               string         `json:"created_by"`
+}
+
+// GetTxQuantity returns the value of TxQuantity.
+func (s *BlockchainBlock) GetTxQuantity() int {
+	return s.TxQuantity
 }
 
 // GetValueFlow returns the value of ValueFlow.
@@ -2100,6 +2200,11 @@ func (s *BlockchainBlock) GetRandSeed() string {
 // GetCreatedBy returns the value of CreatedBy.
 func (s *BlockchainBlock) GetCreatedBy() string {
 	return s.CreatedBy
+}
+
+// SetTxQuantity sets the value of TxQuantity.
+func (s *BlockchainBlock) SetTxQuantity(val int) {
+	s.TxQuantity = val
 }
 
 // SetValueFlow sets the value of ValueFlow.
@@ -2263,7 +2368,8 @@ func (s *BlockchainBlockShards) SetShards(val []BlockchainBlockShardsShardsItem)
 }
 
 type BlockchainBlockShardsShardsItem struct {
-	LastKnownBlockID string `json:"last_known_block_id"`
+	LastKnownBlockID string          `json:"last_known_block_id"`
+	LastKnownBlock   BlockchainBlock `json:"last_known_block"`
 }
 
 // GetLastKnownBlockID returns the value of LastKnownBlockID.
@@ -2271,14 +2377,39 @@ func (s *BlockchainBlockShardsShardsItem) GetLastKnownBlockID() string {
 	return s.LastKnownBlockID
 }
 
+// GetLastKnownBlock returns the value of LastKnownBlock.
+func (s *BlockchainBlockShardsShardsItem) GetLastKnownBlock() BlockchainBlock {
+	return s.LastKnownBlock
+}
+
 // SetLastKnownBlockID sets the value of LastKnownBlockID.
 func (s *BlockchainBlockShardsShardsItem) SetLastKnownBlockID(val string) {
 	s.LastKnownBlockID = val
 }
 
+// SetLastKnownBlock sets the value of LastKnownBlock.
+func (s *BlockchainBlockShardsShardsItem) SetLastKnownBlock(val BlockchainBlock) {
+	s.LastKnownBlock = val
+}
+
+// Ref: #/components/schemas/BlockchainBlocks
+type BlockchainBlocks struct {
+	Blocks []BlockchainBlock `json:"blocks"`
+}
+
+// GetBlocks returns the value of Blocks.
+func (s *BlockchainBlocks) GetBlocks() []BlockchainBlock {
+	return s.Blocks
+}
+
+// SetBlocks sets the value of Blocks.
+func (s *BlockchainBlocks) SetBlocks(val []BlockchainBlock) {
+	s.Blocks = val
+}
+
 // Ref: #/components/schemas/BlockchainConfig
 type BlockchainConfig struct {
-	// Config boc in base64 format.
+	// Config boc in hex format.
 	Raw string `json:"raw"`
 	// Config address.
 	R0 string `json:"0"`
@@ -3742,14 +3873,17 @@ func (s *BlockchainConfig9) SetMandatoryParams(val []int32) {
 
 // Ref: #/components/schemas/BlockchainRawAccount
 type BlockchainRawAccount struct {
-	Address           string                              `json:"address"`
-	Balance           int64                               `json:"balance"`
-	ExtraBalance      OptBlockchainRawAccountExtraBalance `json:"extra_balance"`
-	Code              OptString                           `json:"code"`
-	Data              OptString                           `json:"data"`
-	LastTransactionLt int64                               `json:"last_transaction_lt"`
-	Status            string                              `json:"status"`
-	Storage           AccountStorageInfo                  `json:"storage"`
+	Address             string                              `json:"address"`
+	Balance             int64                               `json:"balance"`
+	ExtraBalance        OptBlockchainRawAccountExtraBalance `json:"extra_balance"`
+	Code                OptString                           `json:"code"`
+	Data                OptString                           `json:"data"`
+	LastTransactionLt   int64                               `json:"last_transaction_lt"`
+	LastTransactionHash OptString                           `json:"last_transaction_hash"`
+	FrozenHash          OptString                           `json:"frozen_hash"`
+	Status              AccountStatus                       `json:"status"`
+	Storage             AccountStorageInfo                  `json:"storage"`
+	Libraries           []BlockchainRawAccountLibrariesItem `json:"libraries"`
 }
 
 // GetAddress returns the value of Address.
@@ -3782,14 +3916,29 @@ func (s *BlockchainRawAccount) GetLastTransactionLt() int64 {
 	return s.LastTransactionLt
 }
 
+// GetLastTransactionHash returns the value of LastTransactionHash.
+func (s *BlockchainRawAccount) GetLastTransactionHash() OptString {
+	return s.LastTransactionHash
+}
+
+// GetFrozenHash returns the value of FrozenHash.
+func (s *BlockchainRawAccount) GetFrozenHash() OptString {
+	return s.FrozenHash
+}
+
 // GetStatus returns the value of Status.
-func (s *BlockchainRawAccount) GetStatus() string {
+func (s *BlockchainRawAccount) GetStatus() AccountStatus {
 	return s.Status
 }
 
 // GetStorage returns the value of Storage.
 func (s *BlockchainRawAccount) GetStorage() AccountStorageInfo {
 	return s.Storage
+}
+
+// GetLibraries returns the value of Libraries.
+func (s *BlockchainRawAccount) GetLibraries() []BlockchainRawAccountLibrariesItem {
+	return s.Libraries
 }
 
 // SetAddress sets the value of Address.
@@ -3822,14 +3971,29 @@ func (s *BlockchainRawAccount) SetLastTransactionLt(val int64) {
 	s.LastTransactionLt = val
 }
 
+// SetLastTransactionHash sets the value of LastTransactionHash.
+func (s *BlockchainRawAccount) SetLastTransactionHash(val OptString) {
+	s.LastTransactionHash = val
+}
+
+// SetFrozenHash sets the value of FrozenHash.
+func (s *BlockchainRawAccount) SetFrozenHash(val OptString) {
+	s.FrozenHash = val
+}
+
 // SetStatus sets the value of Status.
-func (s *BlockchainRawAccount) SetStatus(val string) {
+func (s *BlockchainRawAccount) SetStatus(val AccountStatus) {
 	s.Status = val
 }
 
 // SetStorage sets the value of Storage.
 func (s *BlockchainRawAccount) SetStorage(val AccountStorageInfo) {
 	s.Storage = val
+}
+
+// SetLibraries sets the value of Libraries.
+func (s *BlockchainRawAccount) SetLibraries(val []BlockchainRawAccountLibrariesItem) {
+	s.Libraries = val
 }
 
 type BlockchainRawAccountExtraBalance map[string]string
@@ -3841,6 +4005,31 @@ func (s *BlockchainRawAccountExtraBalance) init() BlockchainRawAccountExtraBalan
 		*s = m
 	}
 	return m
+}
+
+type BlockchainRawAccountLibrariesItem struct {
+	Public bool   `json:"public"`
+	Root   string `json:"root"`
+}
+
+// GetPublic returns the value of Public.
+func (s *BlockchainRawAccountLibrariesItem) GetPublic() bool {
+	return s.Public
+}
+
+// GetRoot returns the value of Root.
+func (s *BlockchainRawAccountLibrariesItem) GetRoot() string {
+	return s.Root
+}
+
+// SetPublic sets the value of Public.
+func (s *BlockchainRawAccountLibrariesItem) SetPublic(val bool) {
+	s.Public = val
+}
+
+// SetRoot sets the value of Root.
+func (s *BlockchainRawAccountLibrariesItem) SetRoot(val string) {
+	s.Root = val
 }
 
 // Ref: #/components/schemas/BouncePhaseType
@@ -3894,13 +4083,14 @@ func (s *BouncePhaseType) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ComputePhase
 type ComputePhase struct {
-	Skipped    bool                 `json:"skipped"`
-	SkipReason OptComputeSkipReason `json:"skip_reason"`
-	Success    OptBool              `json:"success"`
-	GasFees    OptInt64             `json:"gas_fees"`
-	GasUsed    OptInt64             `json:"gas_used"`
-	VMSteps    OptUint32            `json:"vm_steps"`
-	ExitCode   OptInt32             `json:"exit_code"`
+	Skipped             bool                 `json:"skipped"`
+	SkipReason          OptComputeSkipReason `json:"skip_reason"`
+	Success             OptBool              `json:"success"`
+	GasFees             OptInt64             `json:"gas_fees"`
+	GasUsed             OptInt64             `json:"gas_used"`
+	VMSteps             OptInt32             `json:"vm_steps"`
+	ExitCode            OptInt32             `json:"exit_code"`
+	ExitCodeDescription OptString            `json:"exit_code_description"`
 }
 
 // GetSkipped returns the value of Skipped.
@@ -3929,13 +4119,18 @@ func (s *ComputePhase) GetGasUsed() OptInt64 {
 }
 
 // GetVMSteps returns the value of VMSteps.
-func (s *ComputePhase) GetVMSteps() OptUint32 {
+func (s *ComputePhase) GetVMSteps() OptInt32 {
 	return s.VMSteps
 }
 
 // GetExitCode returns the value of ExitCode.
 func (s *ComputePhase) GetExitCode() OptInt32 {
 	return s.ExitCode
+}
+
+// GetExitCodeDescription returns the value of ExitCodeDescription.
+func (s *ComputePhase) GetExitCodeDescription() OptString {
+	return s.ExitCodeDescription
 }
 
 // SetSkipped sets the value of Skipped.
@@ -3964,13 +4159,18 @@ func (s *ComputePhase) SetGasUsed(val OptInt64) {
 }
 
 // SetVMSteps sets the value of VMSteps.
-func (s *ComputePhase) SetVMSteps(val OptUint32) {
+func (s *ComputePhase) SetVMSteps(val OptInt32) {
 	s.VMSteps = val
 }
 
 // SetExitCode sets the value of ExitCode.
 func (s *ComputePhase) SetExitCode(val OptInt32) {
 	s.ExitCode = val
+}
+
+// SetExitCodeDescription sets the value of ExitCodeDescription.
+func (s *ComputePhase) SetExitCodeDescription(val OptString) {
+	s.ExitCodeDescription = val
 }
 
 // Ref: #/components/schemas/ComputeSkipReason
@@ -4254,13 +4454,13 @@ func (s *DecodedMessageExtInMsgDecoded) SetWalletHighloadV2(val OptDecodedMessag
 }
 
 type DecodedMessageExtInMsgDecodedWalletHighloadV2 struct {
-	SubwalletID    uint32              `json:"subwallet_id"`
+	SubwalletID    int64               `json:"subwallet_id"`
 	BoundedQueryID string              `json:"bounded_query_id"`
 	RawMessages    []DecodedRawMessage `json:"raw_messages"`
 }
 
 // GetSubwalletID returns the value of SubwalletID.
-func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) GetSubwalletID() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) GetSubwalletID() int64 {
 	return s.SubwalletID
 }
 
@@ -4275,7 +4475,7 @@ func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) GetRawMessages() []Decod
 }
 
 // SetSubwalletID sets the value of SubwalletID.
-func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) SetSubwalletID(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) SetSubwalletID(val int64) {
 	s.SubwalletID = val
 }
 
@@ -4290,24 +4490,24 @@ func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) SetRawMessages(val []Dec
 }
 
 type DecodedMessageExtInMsgDecodedWalletV3 struct {
-	SubwalletID uint32              `json:"subwallet_id"`
-	ValidUntil  uint32              `json:"valid_until"`
-	Seqno       uint32              `json:"seqno"`
+	SubwalletID int64               `json:"subwallet_id"`
+	ValidUntil  int64               `json:"valid_until"`
+	Seqno       int64               `json:"seqno"`
 	RawMessages []DecodedRawMessage `json:"raw_messages"`
 }
 
 // GetSubwalletID returns the value of SubwalletID.
-func (s *DecodedMessageExtInMsgDecodedWalletV3) GetSubwalletID() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletV3) GetSubwalletID() int64 {
 	return s.SubwalletID
 }
 
 // GetValidUntil returns the value of ValidUntil.
-func (s *DecodedMessageExtInMsgDecodedWalletV3) GetValidUntil() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletV3) GetValidUntil() int64 {
 	return s.ValidUntil
 }
 
 // GetSeqno returns the value of Seqno.
-func (s *DecodedMessageExtInMsgDecodedWalletV3) GetSeqno() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletV3) GetSeqno() int64 {
 	return s.Seqno
 }
 
@@ -4317,17 +4517,17 @@ func (s *DecodedMessageExtInMsgDecodedWalletV3) GetRawMessages() []DecodedRawMes
 }
 
 // SetSubwalletID sets the value of SubwalletID.
-func (s *DecodedMessageExtInMsgDecodedWalletV3) SetSubwalletID(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletV3) SetSubwalletID(val int64) {
 	s.SubwalletID = val
 }
 
 // SetValidUntil sets the value of ValidUntil.
-func (s *DecodedMessageExtInMsgDecodedWalletV3) SetValidUntil(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletV3) SetValidUntil(val int64) {
 	s.ValidUntil = val
 }
 
 // SetSeqno sets the value of Seqno.
-func (s *DecodedMessageExtInMsgDecodedWalletV3) SetSeqno(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletV3) SetSeqno(val int64) {
 	s.Seqno = val
 }
 
@@ -4337,30 +4537,30 @@ func (s *DecodedMessageExtInMsgDecodedWalletV3) SetRawMessages(val []DecodedRawM
 }
 
 type DecodedMessageExtInMsgDecodedWalletV4 struct {
-	SubwalletID uint32              `json:"subwallet_id"`
-	ValidUntil  uint32              `json:"valid_until"`
-	Seqno       uint32              `json:"seqno"`
-	Op          int8                `json:"op"`
+	SubwalletID int64               `json:"subwallet_id"`
+	ValidUntil  int64               `json:"valid_until"`
+	Seqno       int64               `json:"seqno"`
+	Op          int32               `json:"op"`
 	RawMessages []DecodedRawMessage `json:"raw_messages"`
 }
 
 // GetSubwalletID returns the value of SubwalletID.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) GetSubwalletID() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) GetSubwalletID() int64 {
 	return s.SubwalletID
 }
 
 // GetValidUntil returns the value of ValidUntil.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) GetValidUntil() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) GetValidUntil() int64 {
 	return s.ValidUntil
 }
 
 // GetSeqno returns the value of Seqno.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) GetSeqno() uint32 {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) GetSeqno() int64 {
 	return s.Seqno
 }
 
 // GetOp returns the value of Op.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) GetOp() int8 {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) GetOp() int32 {
 	return s.Op
 }
 
@@ -4370,22 +4570,22 @@ func (s *DecodedMessageExtInMsgDecodedWalletV4) GetRawMessages() []DecodedRawMes
 }
 
 // SetSubwalletID sets the value of SubwalletID.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) SetSubwalletID(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) SetSubwalletID(val int64) {
 	s.SubwalletID = val
 }
 
 // SetValidUntil sets the value of ValidUntil.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) SetValidUntil(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) SetValidUntil(val int64) {
 	s.ValidUntil = val
 }
 
 // SetSeqno sets the value of Seqno.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) SetSeqno(val uint32) {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) SetSeqno(val int64) {
 	s.Seqno = val
 }
 
 // SetOp sets the value of Op.
-func (s *DecodedMessageExtInMsgDecodedWalletV4) SetOp(val int8) {
+func (s *DecodedMessageExtInMsgDecodedWalletV4) SetOp(val int32) {
 	s.Op = val
 }
 
@@ -5228,6 +5428,127 @@ func (s *GasLimitPrices) SetDeleteDueLimit(val int64) {
 	s.DeleteDueLimit = val
 }
 
+// Ref: #/components/schemas/GaslessConfig
+type GaslessConfig struct {
+	// Sending excess to this address decreases the commission of a gasless transfer.
+	RelayAddress string `json:"relay_address"`
+	// List of jettons, any of them can be used to pay for gas.
+	GasJettons []GaslessConfigGasJettonsItem `json:"gas_jettons"`
+}
+
+// GetRelayAddress returns the value of RelayAddress.
+func (s *GaslessConfig) GetRelayAddress() string {
+	return s.RelayAddress
+}
+
+// GetGasJettons returns the value of GasJettons.
+func (s *GaslessConfig) GetGasJettons() []GaslessConfigGasJettonsItem {
+	return s.GasJettons
+}
+
+// SetRelayAddress sets the value of RelayAddress.
+func (s *GaslessConfig) SetRelayAddress(val string) {
+	s.RelayAddress = val
+}
+
+// SetGasJettons sets the value of GasJettons.
+func (s *GaslessConfig) SetGasJettons(val []GaslessConfigGasJettonsItem) {
+	s.GasJettons = val
+}
+
+type GaslessConfigGasJettonsItem struct {
+	MasterID string `json:"master_id"`
+}
+
+// GetMasterID returns the value of MasterID.
+func (s *GaslessConfigGasJettonsItem) GetMasterID() string {
+	return s.MasterID
+}
+
+// SetMasterID sets the value of MasterID.
+func (s *GaslessConfigGasJettonsItem) SetMasterID(val string) {
+	s.MasterID = val
+}
+
+type GaslessEstimateReq struct {
+	WalletAddress   string                           `json:"wallet_address"`
+	WalletPublicKey string                           `json:"wallet_public_key"`
+	Messages        []GaslessEstimateReqMessagesItem `json:"messages"`
+}
+
+// GetWalletAddress returns the value of WalletAddress.
+func (s *GaslessEstimateReq) GetWalletAddress() string {
+	return s.WalletAddress
+}
+
+// GetWalletPublicKey returns the value of WalletPublicKey.
+func (s *GaslessEstimateReq) GetWalletPublicKey() string {
+	return s.WalletPublicKey
+}
+
+// GetMessages returns the value of Messages.
+func (s *GaslessEstimateReq) GetMessages() []GaslessEstimateReqMessagesItem {
+	return s.Messages
+}
+
+// SetWalletAddress sets the value of WalletAddress.
+func (s *GaslessEstimateReq) SetWalletAddress(val string) {
+	s.WalletAddress = val
+}
+
+// SetWalletPublicKey sets the value of WalletPublicKey.
+func (s *GaslessEstimateReq) SetWalletPublicKey(val string) {
+	s.WalletPublicKey = val
+}
+
+// SetMessages sets the value of Messages.
+func (s *GaslessEstimateReq) SetMessages(val []GaslessEstimateReqMessagesItem) {
+	s.Messages = val
+}
+
+type GaslessEstimateReqMessagesItem struct {
+	Boc string `json:"boc"`
+}
+
+// GetBoc returns the value of Boc.
+func (s *GaslessEstimateReqMessagesItem) GetBoc() string {
+	return s.Boc
+}
+
+// SetBoc sets the value of Boc.
+func (s *GaslessEstimateReqMessagesItem) SetBoc(val string) {
+	s.Boc = val
+}
+
+// GaslessSendOK is response for GaslessSend operation.
+type GaslessSendOK struct{}
+
+type GaslessSendReq struct {
+	// Hex encoded public key.
+	WalletPublicKey string `json:"wallet_public_key"`
+	Boc             string `json:"boc"`
+}
+
+// GetWalletPublicKey returns the value of WalletPublicKey.
+func (s *GaslessSendReq) GetWalletPublicKey() string {
+	return s.WalletPublicKey
+}
+
+// GetBoc returns the value of Boc.
+func (s *GaslessSendReq) GetBoc() string {
+	return s.Boc
+}
+
+// SetWalletPublicKey sets the value of WalletPublicKey.
+func (s *GaslessSendReq) SetWalletPublicKey(val string) {
+	s.WalletPublicKey = val
+}
+
+// SetBoc sets the value of Boc.
+func (s *GaslessSendReq) SetBoc(val string) {
+	s.Boc = val
+}
+
 type GetAccountDiffOK struct {
 	BalanceChange int64 `json:"balance_change"`
 }
@@ -5320,6 +5641,48 @@ func (s *GetAllRawShardsInfoOK) SetData(val string) {
 	s.Data = val
 }
 
+// Used to sort the result-set in ascending or descending order by lt.
+type GetBlockchainAccountTransactionsSortOrder string
+
+const (
+	GetBlockchainAccountTransactionsSortOrderDesc GetBlockchainAccountTransactionsSortOrder = "desc"
+	GetBlockchainAccountTransactionsSortOrderAsc  GetBlockchainAccountTransactionsSortOrder = "asc"
+)
+
+// AllValues returns all GetBlockchainAccountTransactionsSortOrder values.
+func (GetBlockchainAccountTransactionsSortOrder) AllValues() []GetBlockchainAccountTransactionsSortOrder {
+	return []GetBlockchainAccountTransactionsSortOrder{
+		GetBlockchainAccountTransactionsSortOrderDesc,
+		GetBlockchainAccountTransactionsSortOrderAsc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetBlockchainAccountTransactionsSortOrder) MarshalText() ([]byte, error) {
+	switch s {
+	case GetBlockchainAccountTransactionsSortOrderDesc:
+		return []byte(s), nil
+	case GetBlockchainAccountTransactionsSortOrderAsc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetBlockchainAccountTransactionsSortOrder) UnmarshalText(data []byte) error {
+	switch GetBlockchainAccountTransactionsSortOrder(data) {
+	case GetBlockchainAccountTransactionsSortOrderDesc:
+		*s = GetBlockchainAccountTransactionsSortOrderDesc
+		return nil
+	case GetBlockchainAccountTransactionsSortOrderAsc:
+		*s = GetBlockchainAccountTransactionsSortOrderAsc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type GetChartRatesOK struct {
 	Points jx.Raw `json:"points"`
 }
@@ -5334,6 +5697,120 @@ func (s *GetChartRatesOK) SetPoints(val jx.Raw) {
 	s.Points = val
 }
 
+type GetInscriptionOpTemplateOK struct {
+	Comment     string `json:"comment"`
+	Destination string `json:"destination"`
+}
+
+// GetComment returns the value of Comment.
+func (s *GetInscriptionOpTemplateOK) GetComment() string {
+	return s.Comment
+}
+
+// GetDestination returns the value of Destination.
+func (s *GetInscriptionOpTemplateOK) GetDestination() string {
+	return s.Destination
+}
+
+// SetComment sets the value of Comment.
+func (s *GetInscriptionOpTemplateOK) SetComment(val string) {
+	s.Comment = val
+}
+
+// SetDestination sets the value of Destination.
+func (s *GetInscriptionOpTemplateOK) SetDestination(val string) {
+	s.Destination = val
+}
+
+type GetInscriptionOpTemplateOperation string
+
+const (
+	GetInscriptionOpTemplateOperationTransfer GetInscriptionOpTemplateOperation = "transfer"
+)
+
+// AllValues returns all GetInscriptionOpTemplateOperation values.
+func (GetInscriptionOpTemplateOperation) AllValues() []GetInscriptionOpTemplateOperation {
+	return []GetInscriptionOpTemplateOperation{
+		GetInscriptionOpTemplateOperationTransfer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetInscriptionOpTemplateOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case GetInscriptionOpTemplateOperationTransfer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetInscriptionOpTemplateOperation) UnmarshalText(data []byte) error {
+	switch GetInscriptionOpTemplateOperation(data) {
+	case GetInscriptionOpTemplateOperationTransfer:
+		*s = GetInscriptionOpTemplateOperationTransfer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetInscriptionOpTemplateType string
+
+const (
+	GetInscriptionOpTemplateTypeTon20  GetInscriptionOpTemplateType = "ton20"
+	GetInscriptionOpTemplateTypeGram20 GetInscriptionOpTemplateType = "gram20"
+)
+
+// AllValues returns all GetInscriptionOpTemplateType values.
+func (GetInscriptionOpTemplateType) AllValues() []GetInscriptionOpTemplateType {
+	return []GetInscriptionOpTemplateType{
+		GetInscriptionOpTemplateTypeTon20,
+		GetInscriptionOpTemplateTypeGram20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetInscriptionOpTemplateType) MarshalText() ([]byte, error) {
+	switch s {
+	case GetInscriptionOpTemplateTypeTon20:
+		return []byte(s), nil
+	case GetInscriptionOpTemplateTypeGram20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetInscriptionOpTemplateType) UnmarshalText(data []byte) error {
+	switch GetInscriptionOpTemplateType(data) {
+	case GetInscriptionOpTemplateTypeTon20:
+		*s = GetInscriptionOpTemplateTypeTon20
+		return nil
+	case GetInscriptionOpTemplateTypeGram20:
+		*s = GetInscriptionOpTemplateTypeGram20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetMarketsRatesOK struct {
+	Markets []MarketTonRates `json:"markets"`
+}
+
+// GetMarkets returns the value of Markets.
+func (s *GetMarketsRatesOK) GetMarkets() []MarketTonRates {
+	return s.Markets
+}
+
+// SetMarkets sets the value of Markets.
+func (s *GetMarketsRatesOK) SetMarkets(val []MarketTonRates) {
+	s.Markets = val
+}
+
 type GetNftItemsByAddressesReq struct {
 	AccountIds []string `json:"account_ids"`
 }
@@ -5346,6 +5823,56 @@ func (s *GetNftItemsByAddressesReq) GetAccountIds() []string {
 // SetAccountIds sets the value of AccountIds.
 func (s *GetNftItemsByAddressesReq) SetAccountIds(val []string) {
 	s.AccountIds = val
+}
+
+type GetOutMsgQueueSizesOK struct {
+	ExtMsgQueueSizeLimit uint32                            `json:"ext_msg_queue_size_limit"`
+	Shards               []GetOutMsgQueueSizesOKShardsItem `json:"shards"`
+}
+
+// GetExtMsgQueueSizeLimit returns the value of ExtMsgQueueSizeLimit.
+func (s *GetOutMsgQueueSizesOK) GetExtMsgQueueSizeLimit() uint32 {
+	return s.ExtMsgQueueSizeLimit
+}
+
+// GetShards returns the value of Shards.
+func (s *GetOutMsgQueueSizesOK) GetShards() []GetOutMsgQueueSizesOKShardsItem {
+	return s.Shards
+}
+
+// SetExtMsgQueueSizeLimit sets the value of ExtMsgQueueSizeLimit.
+func (s *GetOutMsgQueueSizesOK) SetExtMsgQueueSizeLimit(val uint32) {
+	s.ExtMsgQueueSizeLimit = val
+}
+
+// SetShards sets the value of Shards.
+func (s *GetOutMsgQueueSizesOK) SetShards(val []GetOutMsgQueueSizesOKShardsItem) {
+	s.Shards = val
+}
+
+type GetOutMsgQueueSizesOKShardsItem struct {
+	ID   BlockRaw `json:"id"`
+	Size uint32   `json:"size"`
+}
+
+// GetID returns the value of ID.
+func (s *GetOutMsgQueueSizesOKShardsItem) GetID() BlockRaw {
+	return s.ID
+}
+
+// GetSize returns the value of Size.
+func (s *GetOutMsgQueueSizesOKShardsItem) GetSize() uint32 {
+	return s.Size
+}
+
+// SetID sets the value of ID.
+func (s *GetOutMsgQueueSizesOKShardsItem) SetID(val BlockRaw) {
+	s.ID = val
+}
+
+// SetSize sets the value of Size.
+func (s *GetOutMsgQueueSizesOKShardsItem) SetSize(val uint32) {
+	s.Size = val
 }
 
 type GetRatesOK struct {
@@ -5642,18 +6169,18 @@ func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForward) SetSignatures(va
 }
 
 type GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures struct {
-	ValidatorSetHash uint32                                                                          `json:"validator_set_hash"`
-	CatchainSeqno    uint32                                                                          `json:"catchain_seqno"`
+	ValidatorSetHash int64                                                                           `json:"validator_set_hash"`
+	CatchainSeqno    int32                                                                           `json:"catchain_seqno"`
 	Signatures       []GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignaturesSignaturesItem `json:"signatures"`
 }
 
 // GetValidatorSetHash returns the value of ValidatorSetHash.
-func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) GetValidatorSetHash() uint32 {
+func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) GetValidatorSetHash() int64 {
 	return s.ValidatorSetHash
 }
 
 // GetCatchainSeqno returns the value of CatchainSeqno.
-func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) GetCatchainSeqno() uint32 {
+func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) GetCatchainSeqno() int32 {
 	return s.CatchainSeqno
 }
 
@@ -5663,12 +6190,12 @@ func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) GetSig
 }
 
 // SetValidatorSetHash sets the value of ValidatorSetHash.
-func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) SetValidatorSetHash(val uint32) {
+func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) SetValidatorSetHash(val int64) {
 	s.ValidatorSetHash = val
 }
 
 // SetCatchainSeqno sets the value of CatchainSeqno.
-func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) SetCatchainSeqno(val uint32) {
+func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) SetCatchainSeqno(val int32) {
 	s.CatchainSeqno = val
 }
 
@@ -5704,7 +6231,7 @@ func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignaturesSignatur
 
 type GetRawBlockchainBlockHeaderOK struct {
 	ID          BlockRaw `json:"id"`
-	Mode        uint32   `json:"mode"`
+	Mode        int32    `json:"mode"`
 	HeaderProof string   `json:"header_proof"`
 }
 
@@ -5714,7 +6241,7 @@ func (s *GetRawBlockchainBlockHeaderOK) GetID() BlockRaw {
 }
 
 // GetMode returns the value of Mode.
-func (s *GetRawBlockchainBlockHeaderOK) GetMode() uint32 {
+func (s *GetRawBlockchainBlockHeaderOK) GetMode() int32 {
 	return s.Mode
 }
 
@@ -5729,7 +6256,7 @@ func (s *GetRawBlockchainBlockHeaderOK) SetID(val BlockRaw) {
 }
 
 // SetMode sets the value of Mode.
-func (s *GetRawBlockchainBlockHeaderOK) SetMode(val uint32) {
+func (s *GetRawBlockchainBlockHeaderOK) SetMode(val int32) {
 	s.Mode = val
 }
 
@@ -5811,14 +6338,14 @@ func (s *GetRawBlockchainBlockStateOK) SetData(val string) {
 }
 
 type GetRawConfigOK struct {
-	Mode        uint32   `json:"mode"`
+	Mode        int32    `json:"mode"`
 	ID          BlockRaw `json:"id"`
 	StateProof  string   `json:"state_proof"`
 	ConfigProof string   `json:"config_proof"`
 }
 
 // GetMode returns the value of Mode.
-func (s *GetRawConfigOK) GetMode() uint32 {
+func (s *GetRawConfigOK) GetMode() int32 {
 	return s.Mode
 }
 
@@ -5838,7 +6365,7 @@ func (s *GetRawConfigOK) GetConfigProof() string {
 }
 
 // SetMode sets the value of Mode.
-func (s *GetRawConfigOK) SetMode(val uint32) {
+func (s *GetRawConfigOK) SetMode(val int32) {
 	s.Mode = val
 }
 
@@ -5859,7 +6386,7 @@ func (s *GetRawConfigOK) SetConfigProof(val string) {
 
 type GetRawListBlockTransactionsOK struct {
 	ID         BlockRaw                               `json:"id"`
-	ReqCount   uint32                                 `json:"req_count"`
+	ReqCount   int32                                  `json:"req_count"`
 	Incomplete bool                                   `json:"incomplete"`
 	Ids        []GetRawListBlockTransactionsOKIdsItem `json:"ids"`
 	Proof      string                                 `json:"proof"`
@@ -5871,7 +6398,7 @@ func (s *GetRawListBlockTransactionsOK) GetID() BlockRaw {
 }
 
 // GetReqCount returns the value of ReqCount.
-func (s *GetRawListBlockTransactionsOK) GetReqCount() uint32 {
+func (s *GetRawListBlockTransactionsOK) GetReqCount() int32 {
 	return s.ReqCount
 }
 
@@ -5896,7 +6423,7 @@ func (s *GetRawListBlockTransactionsOK) SetID(val BlockRaw) {
 }
 
 // SetReqCount sets the value of ReqCount.
-func (s *GetRawListBlockTransactionsOK) SetReqCount(val uint32) {
+func (s *GetRawListBlockTransactionsOK) SetReqCount(val int32) {
 	s.ReqCount = val
 }
 
@@ -5916,14 +6443,14 @@ func (s *GetRawListBlockTransactionsOK) SetProof(val string) {
 }
 
 type GetRawListBlockTransactionsOKIdsItem struct {
-	Mode    uint32    `json:"mode"`
+	Mode    int32     `json:"mode"`
 	Account OptString `json:"account"`
-	Lt      OptUint64 `json:"lt"`
+	Lt      OptInt64  `json:"lt"`
 	Hash    OptString `json:"hash"`
 }
 
 // GetMode returns the value of Mode.
-func (s *GetRawListBlockTransactionsOKIdsItem) GetMode() uint32 {
+func (s *GetRawListBlockTransactionsOKIdsItem) GetMode() int32 {
 	return s.Mode
 }
 
@@ -5933,7 +6460,7 @@ func (s *GetRawListBlockTransactionsOKIdsItem) GetAccount() OptString {
 }
 
 // GetLt returns the value of Lt.
-func (s *GetRawListBlockTransactionsOKIdsItem) GetLt() OptUint64 {
+func (s *GetRawListBlockTransactionsOKIdsItem) GetLt() OptInt64 {
 	return s.Lt
 }
 
@@ -5943,7 +6470,7 @@ func (s *GetRawListBlockTransactionsOKIdsItem) GetHash() OptString {
 }
 
 // SetMode sets the value of Mode.
-func (s *GetRawListBlockTransactionsOKIdsItem) SetMode(val uint32) {
+func (s *GetRawListBlockTransactionsOKIdsItem) SetMode(val int32) {
 	s.Mode = val
 }
 
@@ -5953,7 +6480,7 @@ func (s *GetRawListBlockTransactionsOKIdsItem) SetAccount(val OptString) {
 }
 
 // SetLt sets the value of Lt.
-func (s *GetRawListBlockTransactionsOKIdsItem) SetLt(val OptUint64) {
+func (s *GetRawListBlockTransactionsOKIdsItem) SetLt(val OptInt64) {
 	s.Lt = val
 }
 
@@ -5963,28 +6490,28 @@ func (s *GetRawListBlockTransactionsOKIdsItem) SetHash(val OptString) {
 }
 
 type GetRawMasterchainInfoExtOK struct {
-	Mode          uint32       `json:"mode"`
-	Version       uint32       `json:"version"`
-	Capabilities  uint64       `json:"capabilities"`
+	Mode          int32        `json:"mode"`
+	Version       int32        `json:"version"`
+	Capabilities  int64        `json:"capabilities"`
 	Last          BlockRaw     `json:"last"`
-	LastUtime     uint32       `json:"last_utime"`
-	Now           uint32       `json:"now"`
+	LastUtime     int32        `json:"last_utime"`
+	Now           int32        `json:"now"`
 	StateRootHash string       `json:"state_root_hash"`
 	Init          InitStateRaw `json:"init"`
 }
 
 // GetMode returns the value of Mode.
-func (s *GetRawMasterchainInfoExtOK) GetMode() uint32 {
+func (s *GetRawMasterchainInfoExtOK) GetMode() int32 {
 	return s.Mode
 }
 
 // GetVersion returns the value of Version.
-func (s *GetRawMasterchainInfoExtOK) GetVersion() uint32 {
+func (s *GetRawMasterchainInfoExtOK) GetVersion() int32 {
 	return s.Version
 }
 
 // GetCapabilities returns the value of Capabilities.
-func (s *GetRawMasterchainInfoExtOK) GetCapabilities() uint64 {
+func (s *GetRawMasterchainInfoExtOK) GetCapabilities() int64 {
 	return s.Capabilities
 }
 
@@ -5994,12 +6521,12 @@ func (s *GetRawMasterchainInfoExtOK) GetLast() BlockRaw {
 }
 
 // GetLastUtime returns the value of LastUtime.
-func (s *GetRawMasterchainInfoExtOK) GetLastUtime() uint32 {
+func (s *GetRawMasterchainInfoExtOK) GetLastUtime() int32 {
 	return s.LastUtime
 }
 
 // GetNow returns the value of Now.
-func (s *GetRawMasterchainInfoExtOK) GetNow() uint32 {
+func (s *GetRawMasterchainInfoExtOK) GetNow() int32 {
 	return s.Now
 }
 
@@ -6014,17 +6541,17 @@ func (s *GetRawMasterchainInfoExtOK) GetInit() InitStateRaw {
 }
 
 // SetMode sets the value of Mode.
-func (s *GetRawMasterchainInfoExtOK) SetMode(val uint32) {
+func (s *GetRawMasterchainInfoExtOK) SetMode(val int32) {
 	s.Mode = val
 }
 
 // SetVersion sets the value of Version.
-func (s *GetRawMasterchainInfoExtOK) SetVersion(val uint32) {
+func (s *GetRawMasterchainInfoExtOK) SetVersion(val int32) {
 	s.Version = val
 }
 
 // SetCapabilities sets the value of Capabilities.
-func (s *GetRawMasterchainInfoExtOK) SetCapabilities(val uint64) {
+func (s *GetRawMasterchainInfoExtOK) SetCapabilities(val int64) {
 	s.Capabilities = val
 }
 
@@ -6034,12 +6561,12 @@ func (s *GetRawMasterchainInfoExtOK) SetLast(val BlockRaw) {
 }
 
 // SetLastUtime sets the value of LastUtime.
-func (s *GetRawMasterchainInfoExtOK) SetLastUtime(val uint32) {
+func (s *GetRawMasterchainInfoExtOK) SetLastUtime(val int32) {
 	s.LastUtime = val
 }
 
 // SetNow sets the value of Now.
-func (s *GetRawMasterchainInfoExtOK) SetNow(val uint32) {
+func (s *GetRawMasterchainInfoExtOK) SetNow(val int32) {
 	s.Now = val
 }
 
@@ -6187,16 +6714,16 @@ func (s *GetRawShardInfoOK) SetShardDescr(val string) {
 }
 
 type GetRawTimeOK struct {
-	Time uint32 `json:"time"`
+	Time int32 `json:"time"`
 }
 
 // GetTime returns the value of Time.
-func (s *GetRawTimeOK) GetTime() uint32 {
+func (s *GetRawTimeOK) GetTime() int32 {
 	return s.Time
 }
 
 // SetTime sets the value of Time.
-func (s *GetRawTimeOK) SetTime(val uint32) {
+func (s *GetRawTimeOK) SetTime(val int32) {
 	s.Time = val
 }
 
@@ -6370,13 +6897,13 @@ func (s *ImagePreview) SetURL(val string) {
 
 // Ref: #/components/schemas/InitStateRaw
 type InitStateRaw struct {
-	Workchain uint32 `json:"workchain"`
+	Workchain int32  `json:"workchain"`
 	RootHash  string `json:"root_hash"`
 	FileHash  string `json:"file_hash"`
 }
 
 // GetWorkchain returns the value of Workchain.
-func (s *InitStateRaw) GetWorkchain() uint32 {
+func (s *InitStateRaw) GetWorkchain() int32 {
 	return s.Workchain
 }
 
@@ -6391,7 +6918,7 @@ func (s *InitStateRaw) GetFileHash() string {
 }
 
 // SetWorkchain sets the value of Workchain.
-func (s *InitStateRaw) SetWorkchain(val uint32) {
+func (s *InitStateRaw) SetWorkchain(val int32) {
 	s.Workchain = val
 }
 
@@ -6405,12 +6932,342 @@ func (s *InitStateRaw) SetFileHash(val string) {
 	s.FileHash = val
 }
 
+// Ref: #/components/schemas/InscriptionBalance
+type InscriptionBalance struct {
+	Type     InscriptionBalanceType `json:"type"`
+	Ticker   string                 `json:"ticker"`
+	Balance  string                 `json:"balance"`
+	Decimals int                    `json:"decimals"`
+}
+
+// GetType returns the value of Type.
+func (s *InscriptionBalance) GetType() InscriptionBalanceType {
+	return s.Type
+}
+
+// GetTicker returns the value of Ticker.
+func (s *InscriptionBalance) GetTicker() string {
+	return s.Ticker
+}
+
+// GetBalance returns the value of Balance.
+func (s *InscriptionBalance) GetBalance() string {
+	return s.Balance
+}
+
+// GetDecimals returns the value of Decimals.
+func (s *InscriptionBalance) GetDecimals() int {
+	return s.Decimals
+}
+
+// SetType sets the value of Type.
+func (s *InscriptionBalance) SetType(val InscriptionBalanceType) {
+	s.Type = val
+}
+
+// SetTicker sets the value of Ticker.
+func (s *InscriptionBalance) SetTicker(val string) {
+	s.Ticker = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *InscriptionBalance) SetBalance(val string) {
+	s.Balance = val
+}
+
+// SetDecimals sets the value of Decimals.
+func (s *InscriptionBalance) SetDecimals(val int) {
+	s.Decimals = val
+}
+
+type InscriptionBalanceType string
+
+const (
+	InscriptionBalanceTypeTon20  InscriptionBalanceType = "ton20"
+	InscriptionBalanceTypeGram20 InscriptionBalanceType = "gram20"
+)
+
+// AllValues returns all InscriptionBalanceType values.
+func (InscriptionBalanceType) AllValues() []InscriptionBalanceType {
+	return []InscriptionBalanceType{
+		InscriptionBalanceTypeTon20,
+		InscriptionBalanceTypeGram20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InscriptionBalanceType) MarshalText() ([]byte, error) {
+	switch s {
+	case InscriptionBalanceTypeTon20:
+		return []byte(s), nil
+	case InscriptionBalanceTypeGram20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InscriptionBalanceType) UnmarshalText(data []byte) error {
+	switch InscriptionBalanceType(data) {
+	case InscriptionBalanceTypeTon20:
+		*s = InscriptionBalanceTypeTon20
+		return nil
+	case InscriptionBalanceTypeGram20:
+		*s = InscriptionBalanceTypeGram20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/InscriptionBalances
+type InscriptionBalances struct {
+	Inscriptions []InscriptionBalance `json:"inscriptions"`
+}
+
+// GetInscriptions returns the value of Inscriptions.
+func (s *InscriptionBalances) GetInscriptions() []InscriptionBalance {
+	return s.Inscriptions
+}
+
+// SetInscriptions sets the value of Inscriptions.
+func (s *InscriptionBalances) SetInscriptions(val []InscriptionBalance) {
+	s.Inscriptions = val
+}
+
+// Ref: #/components/schemas/InscriptionMintAction
+type InscriptionMintAction struct {
+	Recipient AccountAddress `json:"recipient"`
+	// Amount in minimal particles.
+	Amount   string                    `json:"amount"`
+	Type     InscriptionMintActionType `json:"type"`
+	Ticker   string                    `json:"ticker"`
+	Decimals int                       `json:"decimals"`
+}
+
+// GetRecipient returns the value of Recipient.
+func (s *InscriptionMintAction) GetRecipient() AccountAddress {
+	return s.Recipient
+}
+
+// GetAmount returns the value of Amount.
+func (s *InscriptionMintAction) GetAmount() string {
+	return s.Amount
+}
+
+// GetType returns the value of Type.
+func (s *InscriptionMintAction) GetType() InscriptionMintActionType {
+	return s.Type
+}
+
+// GetTicker returns the value of Ticker.
+func (s *InscriptionMintAction) GetTicker() string {
+	return s.Ticker
+}
+
+// GetDecimals returns the value of Decimals.
+func (s *InscriptionMintAction) GetDecimals() int {
+	return s.Decimals
+}
+
+// SetRecipient sets the value of Recipient.
+func (s *InscriptionMintAction) SetRecipient(val AccountAddress) {
+	s.Recipient = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *InscriptionMintAction) SetAmount(val string) {
+	s.Amount = val
+}
+
+// SetType sets the value of Type.
+func (s *InscriptionMintAction) SetType(val InscriptionMintActionType) {
+	s.Type = val
+}
+
+// SetTicker sets the value of Ticker.
+func (s *InscriptionMintAction) SetTicker(val string) {
+	s.Ticker = val
+}
+
+// SetDecimals sets the value of Decimals.
+func (s *InscriptionMintAction) SetDecimals(val int) {
+	s.Decimals = val
+}
+
+type InscriptionMintActionType string
+
+const (
+	InscriptionMintActionTypeTon20  InscriptionMintActionType = "ton20"
+	InscriptionMintActionTypeGram20 InscriptionMintActionType = "gram20"
+)
+
+// AllValues returns all InscriptionMintActionType values.
+func (InscriptionMintActionType) AllValues() []InscriptionMintActionType {
+	return []InscriptionMintActionType{
+		InscriptionMintActionTypeTon20,
+		InscriptionMintActionTypeGram20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InscriptionMintActionType) MarshalText() ([]byte, error) {
+	switch s {
+	case InscriptionMintActionTypeTon20:
+		return []byte(s), nil
+	case InscriptionMintActionTypeGram20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InscriptionMintActionType) UnmarshalText(data []byte) error {
+	switch InscriptionMintActionType(data) {
+	case InscriptionMintActionTypeTon20:
+		*s = InscriptionMintActionTypeTon20
+		return nil
+	case InscriptionMintActionTypeGram20:
+		*s = InscriptionMintActionTypeGram20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/InscriptionTransferAction
+type InscriptionTransferAction struct {
+	Sender    AccountAddress `json:"sender"`
+	Recipient AccountAddress `json:"recipient"`
+	// Amount in minimal particles.
+	Amount   string                        `json:"amount"`
+	Comment  OptString                     `json:"comment"`
+	Type     InscriptionTransferActionType `json:"type"`
+	Ticker   string                        `json:"ticker"`
+	Decimals int                           `json:"decimals"`
+}
+
+// GetSender returns the value of Sender.
+func (s *InscriptionTransferAction) GetSender() AccountAddress {
+	return s.Sender
+}
+
+// GetRecipient returns the value of Recipient.
+func (s *InscriptionTransferAction) GetRecipient() AccountAddress {
+	return s.Recipient
+}
+
+// GetAmount returns the value of Amount.
+func (s *InscriptionTransferAction) GetAmount() string {
+	return s.Amount
+}
+
+// GetComment returns the value of Comment.
+func (s *InscriptionTransferAction) GetComment() OptString {
+	return s.Comment
+}
+
+// GetType returns the value of Type.
+func (s *InscriptionTransferAction) GetType() InscriptionTransferActionType {
+	return s.Type
+}
+
+// GetTicker returns the value of Ticker.
+func (s *InscriptionTransferAction) GetTicker() string {
+	return s.Ticker
+}
+
+// GetDecimals returns the value of Decimals.
+func (s *InscriptionTransferAction) GetDecimals() int {
+	return s.Decimals
+}
+
+// SetSender sets the value of Sender.
+func (s *InscriptionTransferAction) SetSender(val AccountAddress) {
+	s.Sender = val
+}
+
+// SetRecipient sets the value of Recipient.
+func (s *InscriptionTransferAction) SetRecipient(val AccountAddress) {
+	s.Recipient = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *InscriptionTransferAction) SetAmount(val string) {
+	s.Amount = val
+}
+
+// SetComment sets the value of Comment.
+func (s *InscriptionTransferAction) SetComment(val OptString) {
+	s.Comment = val
+}
+
+// SetType sets the value of Type.
+func (s *InscriptionTransferAction) SetType(val InscriptionTransferActionType) {
+	s.Type = val
+}
+
+// SetTicker sets the value of Ticker.
+func (s *InscriptionTransferAction) SetTicker(val string) {
+	s.Ticker = val
+}
+
+// SetDecimals sets the value of Decimals.
+func (s *InscriptionTransferAction) SetDecimals(val int) {
+	s.Decimals = val
+}
+
+type InscriptionTransferActionType string
+
+const (
+	InscriptionTransferActionTypeTon20  InscriptionTransferActionType = "ton20"
+	InscriptionTransferActionTypeGram20 InscriptionTransferActionType = "gram20"
+)
+
+// AllValues returns all InscriptionTransferActionType values.
+func (InscriptionTransferActionType) AllValues() []InscriptionTransferActionType {
+	return []InscriptionTransferActionType{
+		InscriptionTransferActionTypeTon20,
+		InscriptionTransferActionTypeGram20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InscriptionTransferActionType) MarshalText() ([]byte, error) {
+	switch s {
+	case InscriptionTransferActionTypeTon20:
+		return []byte(s), nil
+	case InscriptionTransferActionTypeGram20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InscriptionTransferActionType) UnmarshalText(data []byte) error {
+	switch InscriptionTransferActionType(data) {
+	case InscriptionTransferActionTypeTon20:
+		*s = InscriptionTransferActionTypeTon20
+		return nil
+	case InscriptionTransferActionTypeGram20:
+		*s = InscriptionTransferActionTypeGram20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/JettonBalance
 type JettonBalance struct {
-	Balance       string         `json:"balance"`
-	Price         OptTokenRates  `json:"price"`
-	WalletAddress AccountAddress `json:"wallet_address"`
-	Jetton        JettonPreview  `json:"jetton"`
+	Balance       string               `json:"balance"`
+	Price         OptTokenRates        `json:"price"`
+	WalletAddress AccountAddress       `json:"wallet_address"`
+	Jetton        JettonPreview        `json:"jetton"`
+	Extensions    []string             `json:"extensions"`
+	Lock          OptJettonBalanceLock `json:"lock"`
 }
 
 // GetBalance returns the value of Balance.
@@ -6433,6 +7290,16 @@ func (s *JettonBalance) GetJetton() JettonPreview {
 	return s.Jetton
 }
 
+// GetExtensions returns the value of Extensions.
+func (s *JettonBalance) GetExtensions() []string {
+	return s.Extensions
+}
+
+// GetLock returns the value of Lock.
+func (s *JettonBalance) GetLock() OptJettonBalanceLock {
+	return s.Lock
+}
+
 // SetBalance sets the value of Balance.
 func (s *JettonBalance) SetBalance(val string) {
 	s.Balance = val
@@ -6451,6 +7318,41 @@ func (s *JettonBalance) SetWalletAddress(val AccountAddress) {
 // SetJetton sets the value of Jetton.
 func (s *JettonBalance) SetJetton(val JettonPreview) {
 	s.Jetton = val
+}
+
+// SetExtensions sets the value of Extensions.
+func (s *JettonBalance) SetExtensions(val []string) {
+	s.Extensions = val
+}
+
+// SetLock sets the value of Lock.
+func (s *JettonBalance) SetLock(val OptJettonBalanceLock) {
+	s.Lock = val
+}
+
+type JettonBalanceLock struct {
+	Amount string `json:"amount"`
+	Till   int64  `json:"till"`
+}
+
+// GetAmount returns the value of Amount.
+func (s *JettonBalanceLock) GetAmount() string {
+	return s.Amount
+}
+
+// GetTill returns the value of Till.
+func (s *JettonBalanceLock) GetTill() int64 {
+	return s.Till
+}
+
+// SetAmount sets the value of Amount.
+func (s *JettonBalanceLock) SetAmount(val string) {
+	s.Amount = val
+}
+
+// SetTill sets the value of Till.
+func (s *JettonBalanceLock) SetTill(val int64) {
+	s.Till = val
 }
 
 // Ref: #/components/schemas/JettonBridgeParams
@@ -6656,6 +7558,8 @@ func (s *JettonBurnAction) SetJetton(val JettonPreview) {
 // Ref: #/components/schemas/JettonHolders
 type JettonHolders struct {
 	Addresses []JettonHoldersAddressesItem `json:"addresses"`
+	// Total number of holders.
+	Total int64 `json:"total"`
 }
 
 // GetAddresses returns the value of Addresses.
@@ -6663,15 +7567,26 @@ func (s *JettonHolders) GetAddresses() []JettonHoldersAddressesItem {
 	return s.Addresses
 }
 
+// GetTotal returns the value of Total.
+func (s *JettonHolders) GetTotal() int64 {
+	return s.Total
+}
+
 // SetAddresses sets the value of Addresses.
 func (s *JettonHolders) SetAddresses(val []JettonHoldersAddressesItem) {
 	s.Addresses = val
 }
 
+// SetTotal sets the value of Total.
+func (s *JettonHolders) SetTotal(val int64) {
+	s.Total = val
+}
+
 type JettonHoldersAddressesItem struct {
 	Address string         `json:"address"`
 	Owner   AccountAddress `json:"owner"`
-	Balance string         `json:"balance"`
+	// Balance in the smallest jetton's units.
+	Balance string `json:"balance"`
 }
 
 // GetAddress returns the value of Address.
@@ -6708,6 +7623,7 @@ func (s *JettonHoldersAddressesItem) SetBalance(val string) {
 type JettonInfo struct {
 	Mintable     bool                   `json:"mintable"`
 	TotalSupply  string                 `json:"total_supply"`
+	Admin        OptAccountAddress      `json:"admin"`
 	Metadata     JettonMetadata         `json:"metadata"`
 	Verification JettonVerificationType `json:"verification"`
 	HoldersCount int32                  `json:"holders_count"`
@@ -6721,6 +7637,11 @@ func (s *JettonInfo) GetMintable() bool {
 // GetTotalSupply returns the value of TotalSupply.
 func (s *JettonInfo) GetTotalSupply() string {
 	return s.TotalSupply
+}
+
+// GetAdmin returns the value of Admin.
+func (s *JettonInfo) GetAdmin() OptAccountAddress {
+	return s.Admin
 }
 
 // GetMetadata returns the value of Metadata.
@@ -6748,6 +7669,11 @@ func (s *JettonInfo) SetTotalSupply(val string) {
 	s.TotalSupply = val
 }
 
+// SetAdmin sets the value of Admin.
+func (s *JettonInfo) SetAdmin(val OptAccountAddress) {
+	s.Admin = val
+}
+
 // SetMetadata sets the value of Metadata.
 func (s *JettonInfo) SetMetadata(val JettonMetadata) {
 	s.Metadata = val
@@ -6765,15 +7691,16 @@ func (s *JettonInfo) SetHoldersCount(val int32) {
 
 // Ref: #/components/schemas/JettonMetadata
 type JettonMetadata struct {
-	Address     string    `json:"address"`
-	Name        string    `json:"name"`
-	Symbol      string    `json:"symbol"`
-	Decimals    string    `json:"decimals"`
-	Image       OptString `json:"image"`
-	Description OptString `json:"description"`
-	Social      []string  `json:"social"`
-	Websites    []string  `json:"websites"`
-	Catalogs    []string  `json:"catalogs"`
+	Address             string    `json:"address"`
+	Name                string    `json:"name"`
+	Symbol              string    `json:"symbol"`
+	Decimals            string    `json:"decimals"`
+	Image               OptString `json:"image"`
+	Description         OptString `json:"description"`
+	Social              []string  `json:"social"`
+	Websites            []string  `json:"websites"`
+	Catalogs            []string  `json:"catalogs"`
+	CustomPayloadAPIURI OptString `json:"custom_payload_api_uri"`
 }
 
 // GetAddress returns the value of Address.
@@ -6821,6 +7748,11 @@ func (s *JettonMetadata) GetCatalogs() []string {
 	return s.Catalogs
 }
 
+// GetCustomPayloadAPIURI returns the value of CustomPayloadAPIURI.
+func (s *JettonMetadata) GetCustomPayloadAPIURI() OptString {
+	return s.CustomPayloadAPIURI
+}
+
 // SetAddress sets the value of Address.
 func (s *JettonMetadata) SetAddress(val string) {
 	s.Address = val
@@ -6864,6 +7796,11 @@ func (s *JettonMetadata) SetWebsites(val []string) {
 // SetCatalogs sets the value of Catalogs.
 func (s *JettonMetadata) SetCatalogs(val []string) {
 	s.Catalogs = val
+}
+
+// SetCustomPayloadAPIURI sets the value of CustomPayloadAPIURI.
+func (s *JettonMetadata) SetCustomPayloadAPIURI(val OptString) {
+	s.CustomPayloadAPIURI = val
 }
 
 // Ref: #/components/schemas/JettonMintAction
@@ -7277,6 +8214,34 @@ func (s *JettonTransferAction) SetJetton(val JettonPreview) {
 	s.Jetton = val
 }
 
+// Ref: #/components/schemas/JettonTransferPayload
+type JettonTransferPayload struct {
+	// Hex-encoded BoC.
+	CustomPayload OptString `json:"custom_payload"`
+	// Hex-encoded BoC.
+	StateInit OptString `json:"state_init"`
+}
+
+// GetCustomPayload returns the value of CustomPayload.
+func (s *JettonTransferPayload) GetCustomPayload() OptString {
+	return s.CustomPayload
+}
+
+// GetStateInit returns the value of StateInit.
+func (s *JettonTransferPayload) GetStateInit() OptString {
+	return s.StateInit
+}
+
+// SetCustomPayload sets the value of CustomPayload.
+func (s *JettonTransferPayload) SetCustomPayload(val OptString) {
+	s.CustomPayload = val
+}
+
+// SetStateInit sets the value of StateInit.
+func (s *JettonTransferPayload) SetStateInit(val OptString) {
+	s.StateInit = val
+}
+
 // Ref: #/components/schemas/JettonVerificationType
 type JettonVerificationType string
 
@@ -7356,8 +8321,46 @@ func (s *JettonsBalances) SetBalances(val []JettonBalance) {
 	s.Balances = val
 }
 
+// Ref: #/components/schemas/MarketTonRates
+type MarketTonRates struct {
+	Market         string  `json:"market"`
+	UsdPrice       float64 `json:"usd_price"`
+	LastDateUpdate int64   `json:"last_date_update"`
+}
+
+// GetMarket returns the value of Market.
+func (s *MarketTonRates) GetMarket() string {
+	return s.Market
+}
+
+// GetUsdPrice returns the value of UsdPrice.
+func (s *MarketTonRates) GetUsdPrice() float64 {
+	return s.UsdPrice
+}
+
+// GetLastDateUpdate returns the value of LastDateUpdate.
+func (s *MarketTonRates) GetLastDateUpdate() int64 {
+	return s.LastDateUpdate
+}
+
+// SetMarket sets the value of Market.
+func (s *MarketTonRates) SetMarket(val string) {
+	s.Market = val
+}
+
+// SetUsdPrice sets the value of UsdPrice.
+func (s *MarketTonRates) SetUsdPrice(val float64) {
+	s.UsdPrice = val
+}
+
+// SetLastDateUpdate sets the value of LastDateUpdate.
+func (s *MarketTonRates) SetLastDateUpdate(val int64) {
+	s.LastDateUpdate = val
+}
+
 // Ref: #/components/schemas/Message
 type Message struct {
+	MsgType     MessageMsgType    `json:"msg_type"`
 	CreatedLt   int64             `json:"created_lt"`
 	IhrDisabled bool              `json:"ihr_disabled"`
 	Bounce      bool              `json:"bounce"`
@@ -7371,10 +8374,16 @@ type Message struct {
 	CreatedAt   int64             `json:"created_at"`
 	OpCode      OptString         `json:"op_code"`
 	Init        OptStateInit      `json:"init"`
+	Hash        string            `json:"hash"`
 	// Hex-encoded BoC with raw message body.
 	RawBody       OptString `json:"raw_body"`
 	DecodedOpName OptString `json:"decoded_op_name"`
 	DecodedBody   jx.Raw    `json:"decoded_body"`
+}
+
+// GetMsgType returns the value of MsgType.
+func (s *Message) GetMsgType() MessageMsgType {
+	return s.MsgType
 }
 
 // GetCreatedLt returns the value of CreatedLt.
@@ -7442,6 +8451,11 @@ func (s *Message) GetInit() OptStateInit {
 	return s.Init
 }
 
+// GetHash returns the value of Hash.
+func (s *Message) GetHash() string {
+	return s.Hash
+}
+
 // GetRawBody returns the value of RawBody.
 func (s *Message) GetRawBody() OptString {
 	return s.RawBody
@@ -7455,6 +8469,11 @@ func (s *Message) GetDecodedOpName() OptString {
 // GetDecodedBody returns the value of DecodedBody.
 func (s *Message) GetDecodedBody() jx.Raw {
 	return s.DecodedBody
+}
+
+// SetMsgType sets the value of MsgType.
+func (s *Message) SetMsgType(val MessageMsgType) {
+	s.MsgType = val
 }
 
 // SetCreatedLt sets the value of CreatedLt.
@@ -7522,6 +8541,11 @@ func (s *Message) SetInit(val OptStateInit) {
 	s.Init = val
 }
 
+// SetHash sets the value of Hash.
+func (s *Message) SetHash(val string) {
+	s.Hash = val
+}
+
 // SetRawBody sets the value of RawBody.
 func (s *Message) SetRawBody(val OptString) {
 	s.RawBody = val
@@ -7572,6 +8596,54 @@ func (s *MessageConsequences) SetRisk(val Risk) {
 // SetEvent sets the value of Event.
 func (s *MessageConsequences) SetEvent(val AccountEvent) {
 	s.Event = val
+}
+
+type MessageMsgType string
+
+const (
+	MessageMsgTypeIntMsg    MessageMsgType = "int_msg"
+	MessageMsgTypeExtInMsg  MessageMsgType = "ext_in_msg"
+	MessageMsgTypeExtOutMsg MessageMsgType = "ext_out_msg"
+)
+
+// AllValues returns all MessageMsgType values.
+func (MessageMsgType) AllValues() []MessageMsgType {
+	return []MessageMsgType{
+		MessageMsgTypeIntMsg,
+		MessageMsgTypeExtInMsg,
+		MessageMsgTypeExtOutMsg,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MessageMsgType) MarshalText() ([]byte, error) {
+	switch s {
+	case MessageMsgTypeIntMsg:
+		return []byte(s), nil
+	case MessageMsgTypeExtInMsg:
+		return []byte(s), nil
+	case MessageMsgTypeExtOutMsg:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MessageMsgType) UnmarshalText(data []byte) error {
+	switch MessageMsgType(data) {
+	case MessageMsgTypeIntMsg:
+		*s = MessageMsgTypeIntMsg
+		return nil
+	case MessageMsgTypeExtInMsg:
+		*s = MessageMsgTypeExtInMsg
+		return nil
+	case MessageMsgTypeExtOutMsg:
+		*s = MessageMsgTypeExtOutMsg
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/MethodExecutionResult
@@ -7818,6 +8890,183 @@ func (s *MsgForwardPrices) SetNextFrac(val int64) {
 	s.NextFrac = val
 }
 
+// Ref: #/components/schemas/Multisig
+type Multisig struct {
+	Address   string          `json:"address"`
+	Seqno     int64           `json:"seqno"`
+	Threshold int32           `json:"threshold"`
+	Signers   []string        `json:"signers"`
+	Proposers []string        `json:"proposers"`
+	Orders    []MultisigOrder `json:"orders"`
+}
+
+// GetAddress returns the value of Address.
+func (s *Multisig) GetAddress() string {
+	return s.Address
+}
+
+// GetSeqno returns the value of Seqno.
+func (s *Multisig) GetSeqno() int64 {
+	return s.Seqno
+}
+
+// GetThreshold returns the value of Threshold.
+func (s *Multisig) GetThreshold() int32 {
+	return s.Threshold
+}
+
+// GetSigners returns the value of Signers.
+func (s *Multisig) GetSigners() []string {
+	return s.Signers
+}
+
+// GetProposers returns the value of Proposers.
+func (s *Multisig) GetProposers() []string {
+	return s.Proposers
+}
+
+// GetOrders returns the value of Orders.
+func (s *Multisig) GetOrders() []MultisigOrder {
+	return s.Orders
+}
+
+// SetAddress sets the value of Address.
+func (s *Multisig) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetSeqno sets the value of Seqno.
+func (s *Multisig) SetSeqno(val int64) {
+	s.Seqno = val
+}
+
+// SetThreshold sets the value of Threshold.
+func (s *Multisig) SetThreshold(val int32) {
+	s.Threshold = val
+}
+
+// SetSigners sets the value of Signers.
+func (s *Multisig) SetSigners(val []string) {
+	s.Signers = val
+}
+
+// SetProposers sets the value of Proposers.
+func (s *Multisig) SetProposers(val []string) {
+	s.Proposers = val
+}
+
+// SetOrders sets the value of Orders.
+func (s *Multisig) SetOrders(val []MultisigOrder) {
+	s.Orders = val
+}
+
+// Ref: #/components/schemas/MultisigOrder
+type MultisigOrder struct {
+	Address          string   `json:"address"`
+	OrderSeqno       int64    `json:"order_seqno"`
+	Threshold        int32    `json:"threshold"`
+	SentForExecution bool     `json:"sent_for_execution"`
+	Signers          []string `json:"signers"`
+	ApprovalsNum     int32    `json:"approvals_num"`
+	ExpirationDate   int64    `json:"expiration_date"`
+	Risk             Risk     `json:"risk"`
+}
+
+// GetAddress returns the value of Address.
+func (s *MultisigOrder) GetAddress() string {
+	return s.Address
+}
+
+// GetOrderSeqno returns the value of OrderSeqno.
+func (s *MultisigOrder) GetOrderSeqno() int64 {
+	return s.OrderSeqno
+}
+
+// GetThreshold returns the value of Threshold.
+func (s *MultisigOrder) GetThreshold() int32 {
+	return s.Threshold
+}
+
+// GetSentForExecution returns the value of SentForExecution.
+func (s *MultisigOrder) GetSentForExecution() bool {
+	return s.SentForExecution
+}
+
+// GetSigners returns the value of Signers.
+func (s *MultisigOrder) GetSigners() []string {
+	return s.Signers
+}
+
+// GetApprovalsNum returns the value of ApprovalsNum.
+func (s *MultisigOrder) GetApprovalsNum() int32 {
+	return s.ApprovalsNum
+}
+
+// GetExpirationDate returns the value of ExpirationDate.
+func (s *MultisigOrder) GetExpirationDate() int64 {
+	return s.ExpirationDate
+}
+
+// GetRisk returns the value of Risk.
+func (s *MultisigOrder) GetRisk() Risk {
+	return s.Risk
+}
+
+// SetAddress sets the value of Address.
+func (s *MultisigOrder) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetOrderSeqno sets the value of OrderSeqno.
+func (s *MultisigOrder) SetOrderSeqno(val int64) {
+	s.OrderSeqno = val
+}
+
+// SetThreshold sets the value of Threshold.
+func (s *MultisigOrder) SetThreshold(val int32) {
+	s.Threshold = val
+}
+
+// SetSentForExecution sets the value of SentForExecution.
+func (s *MultisigOrder) SetSentForExecution(val bool) {
+	s.SentForExecution = val
+}
+
+// SetSigners sets the value of Signers.
+func (s *MultisigOrder) SetSigners(val []string) {
+	s.Signers = val
+}
+
+// SetApprovalsNum sets the value of ApprovalsNum.
+func (s *MultisigOrder) SetApprovalsNum(val int32) {
+	s.ApprovalsNum = val
+}
+
+// SetExpirationDate sets the value of ExpirationDate.
+func (s *MultisigOrder) SetExpirationDate(val int64) {
+	s.ExpirationDate = val
+}
+
+// SetRisk sets the value of Risk.
+func (s *MultisigOrder) SetRisk(val Risk) {
+	s.Risk = val
+}
+
+// Ref: #/components/schemas/Multisigs
+type Multisigs struct {
+	Multisigs []Multisig `json:"multisigs"`
+}
+
+// GetMultisigs returns the value of Multisigs.
+func (s *Multisigs) GetMultisigs() []Multisig {
+	return s.Multisigs
+}
+
+// SetMultisigs sets the value of Multisigs.
+func (s *Multisigs) SetMultisigs(val []Multisig) {
+	s.Multisigs = val
+}
+
 type NftApprovedBy []NftApprovedByItem
 
 type NftApprovedByItem string
@@ -7977,16 +9226,18 @@ func (s *NftCollections) SetNftCollections(val []NftCollection) {
 
 // Ref: #/components/schemas/NftItem
 type NftItem struct {
-	Address    string               `json:"address"`
-	Index      int64                `json:"index"`
-	Owner      OptAccountAddress    `json:"owner"`
-	Collection OptNftItemCollection `json:"collection"`
-	Verified   bool                 `json:"verified"`
-	Metadata   NftItemMetadata      `json:"metadata"`
-	Sale       OptSale              `json:"sale"`
-	Previews   []ImagePreview       `json:"previews"`
-	DNS        OptString            `json:"dns"`
-	ApprovedBy NftApprovedBy        `json:"approved_by"`
+	Address     string               `json:"address"`
+	Index       int64                `json:"index"`
+	Owner       OptAccountAddress    `json:"owner"`
+	Collection  OptNftItemCollection `json:"collection"`
+	Verified    bool                 `json:"verified"`
+	Metadata    NftItemMetadata      `json:"metadata"`
+	Sale        OptSale              `json:"sale"`
+	Previews    []ImagePreview       `json:"previews"`
+	DNS         OptString            `json:"dns"`
+	ApprovedBy  NftApprovedBy        `json:"approved_by"`
+	IncludeCnft OptBool              `json:"include_cnft"`
+	Trust       TrustType            `json:"trust"`
 }
 
 // GetAddress returns the value of Address.
@@ -8039,6 +9290,16 @@ func (s *NftItem) GetApprovedBy() NftApprovedBy {
 	return s.ApprovedBy
 }
 
+// GetIncludeCnft returns the value of IncludeCnft.
+func (s *NftItem) GetIncludeCnft() OptBool {
+	return s.IncludeCnft
+}
+
+// GetTrust returns the value of Trust.
+func (s *NftItem) GetTrust() TrustType {
+	return s.Trust
+}
+
 // SetAddress sets the value of Address.
 func (s *NftItem) SetAddress(val string) {
 	s.Address = val
@@ -8087,6 +9348,16 @@ func (s *NftItem) SetDNS(val OptString) {
 // SetApprovedBy sets the value of ApprovedBy.
 func (s *NftItem) SetApprovedBy(val NftApprovedBy) {
 	s.ApprovedBy = val
+}
+
+// SetIncludeCnft sets the value of IncludeCnft.
+func (s *NftItem) SetIncludeCnft(val OptBool) {
+	s.IncludeCnft = val
+}
+
+// SetTrust sets the value of Trust.
+func (s *NftItem) SetTrust(val TrustType) {
+	s.Trust = val
 }
 
 type NftItemCollection struct {
@@ -8295,28 +9566,32 @@ func (s *NftPurchaseAction) SetBuyer(val AccountAddress) {
 type NftPurchaseActionAuctionType string
 
 const (
-	NftPurchaseActionAuctionTypeDNSTg   NftPurchaseActionAuctionType = "DNS.tg"
-	NftPurchaseActionAuctionTypeGetgems NftPurchaseActionAuctionType = "getgems"
-	NftPurchaseActionAuctionTypeBasic   NftPurchaseActionAuctionType = "basic"
+	NftPurchaseActionAuctionTypeDNSTon   NftPurchaseActionAuctionType = "DNS.ton"
+	NftPurchaseActionAuctionTypeDNSTg    NftPurchaseActionAuctionType = "DNS.tg"
+	NftPurchaseActionAuctionTypeNUMBERTg NftPurchaseActionAuctionType = "NUMBER.tg"
+	NftPurchaseActionAuctionTypeGetgems  NftPurchaseActionAuctionType = "getgems"
 )
 
 // AllValues returns all NftPurchaseActionAuctionType values.
 func (NftPurchaseActionAuctionType) AllValues() []NftPurchaseActionAuctionType {
 	return []NftPurchaseActionAuctionType{
+		NftPurchaseActionAuctionTypeDNSTon,
 		NftPurchaseActionAuctionTypeDNSTg,
+		NftPurchaseActionAuctionTypeNUMBERTg,
 		NftPurchaseActionAuctionTypeGetgems,
-		NftPurchaseActionAuctionTypeBasic,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
 func (s NftPurchaseActionAuctionType) MarshalText() ([]byte, error) {
 	switch s {
+	case NftPurchaseActionAuctionTypeDNSTon:
+		return []byte(s), nil
 	case NftPurchaseActionAuctionTypeDNSTg:
 		return []byte(s), nil
-	case NftPurchaseActionAuctionTypeGetgems:
+	case NftPurchaseActionAuctionTypeNUMBERTg:
 		return []byte(s), nil
-	case NftPurchaseActionAuctionTypeBasic:
+	case NftPurchaseActionAuctionTypeGetgems:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8326,14 +9601,17 @@ func (s NftPurchaseActionAuctionType) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *NftPurchaseActionAuctionType) UnmarshalText(data []byte) error {
 	switch NftPurchaseActionAuctionType(data) {
+	case NftPurchaseActionAuctionTypeDNSTon:
+		*s = NftPurchaseActionAuctionTypeDNSTon
+		return nil
 	case NftPurchaseActionAuctionTypeDNSTg:
 		*s = NftPurchaseActionAuctionTypeDNSTg
 		return nil
+	case NftPurchaseActionAuctionTypeNUMBERTg:
+		*s = NftPurchaseActionAuctionTypeNUMBERTg
+		return nil
 	case NftPurchaseActionAuctionTypeGetgems:
 		*s = NftPurchaseActionAuctionTypeGetgems
-		return nil
-	case NftPurchaseActionAuctionTypeBasic:
-		*s = NftPurchaseActionAuctionTypeBasic
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8380,6 +9658,52 @@ func (o OptAccountAddress) Get() (v AccountAddress, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAccountAddress) Or(d AccountAddress) AccountAddress {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAccountCurrenciesBalance returns new OptAccountCurrenciesBalance with value set to v.
+func NewOptAccountCurrenciesBalance(v AccountCurrenciesBalance) OptAccountCurrenciesBalance {
+	return OptAccountCurrenciesBalance{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAccountCurrenciesBalance is optional AccountCurrenciesBalance.
+type OptAccountCurrenciesBalance struct {
+	Value AccountCurrenciesBalance
+	Set   bool
+}
+
+// IsSet returns true if OptAccountCurrenciesBalance was set.
+func (o OptAccountCurrenciesBalance) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAccountCurrenciesBalance) Reset() {
+	var v AccountCurrenciesBalance
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAccountCurrenciesBalance) SetTo(v AccountCurrenciesBalance) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAccountCurrenciesBalance) Get() (v AccountCurrenciesBalance, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAccountCurrenciesBalance) Or(d AccountCurrenciesBalance) AccountCurrenciesBalance {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -10778,6 +12102,52 @@ func (o OptGetAccountsReq) Or(d GetAccountsReq) GetAccountsReq {
 	return d
 }
 
+// NewOptGetBlockchainAccountTransactionsSortOrder returns new OptGetBlockchainAccountTransactionsSortOrder with value set to v.
+func NewOptGetBlockchainAccountTransactionsSortOrder(v GetBlockchainAccountTransactionsSortOrder) OptGetBlockchainAccountTransactionsSortOrder {
+	return OptGetBlockchainAccountTransactionsSortOrder{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetBlockchainAccountTransactionsSortOrder is optional GetBlockchainAccountTransactionsSortOrder.
+type OptGetBlockchainAccountTransactionsSortOrder struct {
+	Value GetBlockchainAccountTransactionsSortOrder
+	Set   bool
+}
+
+// IsSet returns true if OptGetBlockchainAccountTransactionsSortOrder was set.
+func (o OptGetBlockchainAccountTransactionsSortOrder) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetBlockchainAccountTransactionsSortOrder) Reset() {
+	var v GetBlockchainAccountTransactionsSortOrder
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetBlockchainAccountTransactionsSortOrder) SetTo(v GetBlockchainAccountTransactionsSortOrder) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetBlockchainAccountTransactionsSortOrder) Get() (v GetBlockchainAccountTransactionsSortOrder, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetBlockchainAccountTransactionsSortOrder) Or(d GetBlockchainAccountTransactionsSortOrder) GetBlockchainAccountTransactionsSortOrder {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptGetNftItemsByAddressesReq returns new OptGetNftItemsByAddressesReq with value set to v.
 func NewOptGetNftItemsByAddressesReq(v GetNftItemsByAddressesReq) OptGetNftItemsByAddressesReq {
 	return OptGetNftItemsByAddressesReq{
@@ -10818,6 +12188,98 @@ func (o OptGetNftItemsByAddressesReq) Get() (v GetNftItemsByAddressesReq, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptGetNftItemsByAddressesReq) Or(d GetNftItemsByAddressesReq) GetNftItemsByAddressesReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInscriptionMintAction returns new OptInscriptionMintAction with value set to v.
+func NewOptInscriptionMintAction(v InscriptionMintAction) OptInscriptionMintAction {
+	return OptInscriptionMintAction{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInscriptionMintAction is optional InscriptionMintAction.
+type OptInscriptionMintAction struct {
+	Value InscriptionMintAction
+	Set   bool
+}
+
+// IsSet returns true if OptInscriptionMintAction was set.
+func (o OptInscriptionMintAction) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInscriptionMintAction) Reset() {
+	var v InscriptionMintAction
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInscriptionMintAction) SetTo(v InscriptionMintAction) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInscriptionMintAction) Get() (v InscriptionMintAction, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInscriptionMintAction) Or(d InscriptionMintAction) InscriptionMintAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInscriptionTransferAction returns new OptInscriptionTransferAction with value set to v.
+func NewOptInscriptionTransferAction(v InscriptionTransferAction) OptInscriptionTransferAction {
+	return OptInscriptionTransferAction{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInscriptionTransferAction is optional InscriptionTransferAction.
+type OptInscriptionTransferAction struct {
+	Value InscriptionTransferAction
+	Set   bool
+}
+
+// IsSet returns true if OptInscriptionTransferAction was set.
+func (o OptInscriptionTransferAction) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInscriptionTransferAction) Reset() {
+	var v InscriptionTransferAction
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInscriptionTransferAction) SetTo(v InscriptionTransferAction) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInscriptionTransferAction) Get() (v InscriptionTransferAction, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInscriptionTransferAction) Or(d InscriptionTransferAction) InscriptionTransferAction {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -10956,6 +12418,52 @@ func (o OptInt64) Get() (v int64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt64) Or(d int64) int64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptJettonBalanceLock returns new OptJettonBalanceLock with value set to v.
+func NewOptJettonBalanceLock(v JettonBalanceLock) OptJettonBalanceLock {
+	return OptJettonBalanceLock{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptJettonBalanceLock is optional JettonBalanceLock.
+type OptJettonBalanceLock struct {
+	Value JettonBalanceLock
+	Set   bool
+}
+
+// IsSet returns true if OptJettonBalanceLock was set.
+func (o OptJettonBalanceLock) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptJettonBalanceLock) Reset() {
+	var v JettonBalanceLock
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptJettonBalanceLock) SetTo(v JettonBalanceLock) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptJettonBalanceLock) Get() (v JettonBalanceLock, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptJettonBalanceLock) Or(d JettonBalanceLock) JettonBalanceLock {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -12112,98 +13620,6 @@ func (o OptTonTransferAction) Or(d TonTransferAction) TonTransferAction {
 	return d
 }
 
-// NewOptUint32 returns new OptUint32 with value set to v.
-func NewOptUint32(v uint32) OptUint32 {
-	return OptUint32{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptUint32 is optional uint32.
-type OptUint32 struct {
-	Value uint32
-	Set   bool
-}
-
-// IsSet returns true if OptUint32 was set.
-func (o OptUint32) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptUint32) Reset() {
-	var v uint32
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptUint32) SetTo(v uint32) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptUint32) Get() (v uint32, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptUint32) Or(d uint32) uint32 {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptUint64 returns new OptUint64 with value set to v.
-func NewOptUint64(v uint64) OptUint64 {
-	return OptUint64{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptUint64 is optional uint64.
-type OptUint64 struct {
-	Value uint64
-	Set   bool
-}
-
-// IsSet returns true if OptUint64 was set.
-func (o OptUint64) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptUint64) Reset() {
-	var v uint64
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptUint64) SetTo(v uint64) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptUint64) Get() (v uint64, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptUint64) Or(d uint64) uint64 {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptUnSubscriptionAction returns new OptUnSubscriptionAction with value set to v.
 func NewOptUnSubscriptionAction(v UnSubscriptionAction) OptUnSubscriptionAction {
 	return OptUnSubscriptionAction{
@@ -12835,6 +14251,113 @@ func (s *RawBlockchainConfigConfig) init() RawBlockchainConfigConfig {
 	return m
 }
 
+// Ref: #/components/schemas/ReducedBlock
+type ReducedBlock struct {
+	WorkchainID  int32     `json:"workchain_id"`
+	Shard        string    `json:"shard"`
+	Seqno        int32     `json:"seqno"`
+	MasterRef    OptString `json:"master_ref"`
+	TxQuantity   int       `json:"tx_quantity"`
+	Utime        int64     `json:"utime"`
+	ShardsBlocks []string  `json:"shards_blocks"`
+	Parent       []string  `json:"parent"`
+}
+
+// GetWorkchainID returns the value of WorkchainID.
+func (s *ReducedBlock) GetWorkchainID() int32 {
+	return s.WorkchainID
+}
+
+// GetShard returns the value of Shard.
+func (s *ReducedBlock) GetShard() string {
+	return s.Shard
+}
+
+// GetSeqno returns the value of Seqno.
+func (s *ReducedBlock) GetSeqno() int32 {
+	return s.Seqno
+}
+
+// GetMasterRef returns the value of MasterRef.
+func (s *ReducedBlock) GetMasterRef() OptString {
+	return s.MasterRef
+}
+
+// GetTxQuantity returns the value of TxQuantity.
+func (s *ReducedBlock) GetTxQuantity() int {
+	return s.TxQuantity
+}
+
+// GetUtime returns the value of Utime.
+func (s *ReducedBlock) GetUtime() int64 {
+	return s.Utime
+}
+
+// GetShardsBlocks returns the value of ShardsBlocks.
+func (s *ReducedBlock) GetShardsBlocks() []string {
+	return s.ShardsBlocks
+}
+
+// GetParent returns the value of Parent.
+func (s *ReducedBlock) GetParent() []string {
+	return s.Parent
+}
+
+// SetWorkchainID sets the value of WorkchainID.
+func (s *ReducedBlock) SetWorkchainID(val int32) {
+	s.WorkchainID = val
+}
+
+// SetShard sets the value of Shard.
+func (s *ReducedBlock) SetShard(val string) {
+	s.Shard = val
+}
+
+// SetSeqno sets the value of Seqno.
+func (s *ReducedBlock) SetSeqno(val int32) {
+	s.Seqno = val
+}
+
+// SetMasterRef sets the value of MasterRef.
+func (s *ReducedBlock) SetMasterRef(val OptString) {
+	s.MasterRef = val
+}
+
+// SetTxQuantity sets the value of TxQuantity.
+func (s *ReducedBlock) SetTxQuantity(val int) {
+	s.TxQuantity = val
+}
+
+// SetUtime sets the value of Utime.
+func (s *ReducedBlock) SetUtime(val int64) {
+	s.Utime = val
+}
+
+// SetShardsBlocks sets the value of ShardsBlocks.
+func (s *ReducedBlock) SetShardsBlocks(val []string) {
+	s.ShardsBlocks = val
+}
+
+// SetParent sets the value of Parent.
+func (s *ReducedBlock) SetParent(val []string) {
+	s.Parent = val
+}
+
+// Ref: #/components/schemas/ReducedBlocks
+type ReducedBlocks struct {
+	Blocks []ReducedBlock `json:"blocks"`
+}
+
+// GetBlocks returns the value of Blocks.
+func (s *ReducedBlocks) GetBlocks() []ReducedBlock {
+	return s.Blocks
+}
+
+// SetBlocks sets the value of Blocks.
+func (s *ReducedBlocks) SetBlocks(val []ReducedBlock) {
+	s.Blocks = val
+}
+
 // Ref: #/components/schemas/Refund
 type Refund struct {
 	Type   RefundType `json:"type"`
@@ -13040,16 +14563,16 @@ func (s *SendBlockchainMessageReq) SetBatch(val []string) {
 }
 
 type SendRawMessageOK struct {
-	Code uint32 `json:"code"`
+	Code int32 `json:"code"`
 }
 
 // GetCode returns the value of Code.
-func (s *SendRawMessageOK) GetCode() uint32 {
+func (s *SendRawMessageOK) GetCode() int32 {
 	return s.Code
 }
 
 // SetCode sets the value of Code.
-func (s *SendRawMessageOK) SetCode(val uint32) {
+func (s *SendRawMessageOK) SetCode(val int32) {
 	s.Code = val
 }
 
@@ -13069,17 +14592,54 @@ func (s *SendRawMessageReq) SetBody(val string) {
 
 // Ref: #/components/schemas/Seqno
 type Seqno struct {
-	Seqno uint32 `json:"seqno"`
+	Seqno int32 `json:"seqno"`
 }
 
 // GetSeqno returns the value of Seqno.
-func (s *Seqno) GetSeqno() uint32 {
+func (s *Seqno) GetSeqno() int32 {
 	return s.Seqno
 }
 
 // SetSeqno sets the value of Seqno.
-func (s *Seqno) SetSeqno(val uint32) {
+func (s *Seqno) SetSeqno(val int32) {
 	s.Seqno = val
+}
+
+// Ref: #/components/schemas/ServiceStatus
+type ServiceStatus struct {
+	RestOnline                bool  `json:"rest_online"`
+	IndexingLatency           int   `json:"indexing_latency"`
+	LastKnownMasterchainSeqno int32 `json:"last_known_masterchain_seqno"`
+}
+
+// GetRestOnline returns the value of RestOnline.
+func (s *ServiceStatus) GetRestOnline() bool {
+	return s.RestOnline
+}
+
+// GetIndexingLatency returns the value of IndexingLatency.
+func (s *ServiceStatus) GetIndexingLatency() int {
+	return s.IndexingLatency
+}
+
+// GetLastKnownMasterchainSeqno returns the value of LastKnownMasterchainSeqno.
+func (s *ServiceStatus) GetLastKnownMasterchainSeqno() int32 {
+	return s.LastKnownMasterchainSeqno
+}
+
+// SetRestOnline sets the value of RestOnline.
+func (s *ServiceStatus) SetRestOnline(val bool) {
+	s.RestOnline = val
+}
+
+// SetIndexingLatency sets the value of IndexingLatency.
+func (s *ServiceStatus) SetIndexingLatency(val int) {
+	s.IndexingLatency = val
+}
+
+// SetLastKnownMasterchainSeqno sets the value of LastKnownMasterchainSeqno.
+func (s *ServiceStatus) SetLastKnownMasterchainSeqno(val int32) {
+	s.LastKnownMasterchainSeqno = val
 }
 
 // SetWalletBackupOK is response for SetWalletBackup operation.
@@ -13097,6 +14657,117 @@ func (s SetWalletBackupReq) Read(p []byte) (n int, err error) {
 		return 0, io.EOF
 	}
 	return s.Data.Read(p)
+}
+
+// Ref: #/components/schemas/SignRawMessage
+type SignRawMessage struct {
+	Address string `json:"address"`
+	// Number of nanocoins to send. Decimal string.
+	Amount string `json:"amount"`
+	// Raw one-cell BoC encoded in hex.
+	Payload OptString `json:"payload"`
+	// Raw once-cell BoC encoded in hex.
+	StateInit OptString `json:"stateInit"`
+}
+
+// GetAddress returns the value of Address.
+func (s *SignRawMessage) GetAddress() string {
+	return s.Address
+}
+
+// GetAmount returns the value of Amount.
+func (s *SignRawMessage) GetAmount() string {
+	return s.Amount
+}
+
+// GetPayload returns the value of Payload.
+func (s *SignRawMessage) GetPayload() OptString {
+	return s.Payload
+}
+
+// GetStateInit returns the value of StateInit.
+func (s *SignRawMessage) GetStateInit() OptString {
+	return s.StateInit
+}
+
+// SetAddress sets the value of Address.
+func (s *SignRawMessage) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *SignRawMessage) SetAmount(val string) {
+	s.Amount = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *SignRawMessage) SetPayload(val OptString) {
+	s.Payload = val
+}
+
+// SetStateInit sets the value of StateInit.
+func (s *SignRawMessage) SetStateInit(val OptString) {
+	s.StateInit = val
+}
+
+// Ref: #/components/schemas/SignRawParams
+type SignRawParams struct {
+	RelayAddress string `json:"relay_address"`
+	// Commission for the transaction. In nanocoins.
+	Commission string           `json:"commission"`
+	From       string           `json:"from"`
+	ValidUntil int64            `json:"valid_until"`
+	Messages   []SignRawMessage `json:"messages"`
+}
+
+// GetRelayAddress returns the value of RelayAddress.
+func (s *SignRawParams) GetRelayAddress() string {
+	return s.RelayAddress
+}
+
+// GetCommission returns the value of Commission.
+func (s *SignRawParams) GetCommission() string {
+	return s.Commission
+}
+
+// GetFrom returns the value of From.
+func (s *SignRawParams) GetFrom() string {
+	return s.From
+}
+
+// GetValidUntil returns the value of ValidUntil.
+func (s *SignRawParams) GetValidUntil() int64 {
+	return s.ValidUntil
+}
+
+// GetMessages returns the value of Messages.
+func (s *SignRawParams) GetMessages() []SignRawMessage {
+	return s.Messages
+}
+
+// SetRelayAddress sets the value of RelayAddress.
+func (s *SignRawParams) SetRelayAddress(val string) {
+	s.RelayAddress = val
+}
+
+// SetCommission sets the value of Commission.
+func (s *SignRawParams) SetCommission(val string) {
+	s.Commission = val
+}
+
+// SetFrom sets the value of From.
+func (s *SignRawParams) SetFrom(val string) {
+	s.From = val
+}
+
+// SetValidUntil sets the value of ValidUntil.
+func (s *SignRawParams) SetValidUntil(val int64) {
+	s.ValidUntil = val
+}
+
+// SetMessages sets the value of Messages.
+func (s *SignRawParams) SetMessages(val []SignRawMessage) {
+	s.Messages = val
 }
 
 // Ref: #/components/schemas/SizeLimitsConfig
@@ -13264,7 +14935,8 @@ func (s *SmartContractAction) SetRefund(val OptRefund) {
 
 // Ref: #/components/schemas/StateInit
 type StateInit struct {
-	Boc string `json:"boc"`
+	Boc        string   `json:"boc"`
+	Interfaces []string `json:"interfaces"`
 }
 
 // GetBoc returns the value of Boc.
@@ -13272,9 +14944,19 @@ func (s *StateInit) GetBoc() string {
 	return s.Boc
 }
 
+// GetInterfaces returns the value of Interfaces.
+func (s *StateInit) GetInterfaces() []string {
+	return s.Interfaces
+}
+
 // SetBoc sets the value of Boc.
 func (s *StateInit) SetBoc(val string) {
 	s.Boc = val
+}
+
+// SetInterfaces sets the value of Interfaces.
+func (s *StateInit) SetInterfaces(val []string) {
+	s.Interfaces = val
 }
 
 // Ref: #/components/schemas/StoragePhase
@@ -13773,12 +15455,12 @@ func (s *TonConnectProofReqProof) SetStateInit(val OptString) {
 }
 
 type TonConnectProofReqProofDomain struct {
-	LengthBytes OptUint32 `json:"length_bytes"`
-	Value       string    `json:"value"`
+	LengthBytes OptInt32 `json:"length_bytes"`
+	Value       string   `json:"value"`
 }
 
 // GetLengthBytes returns the value of LengthBytes.
-func (s *TonConnectProofReqProofDomain) GetLengthBytes() OptUint32 {
+func (s *TonConnectProofReqProofDomain) GetLengthBytes() OptInt32 {
 	return s.LengthBytes
 }
 
@@ -13788,7 +15470,7 @@ func (s *TonConnectProofReqProofDomain) GetValue() string {
 }
 
 // SetLengthBytes sets the value of LengthBytes.
-func (s *TonConnectProofReqProofDomain) SetLengthBytes(val OptUint32) {
+func (s *TonConnectProofReqProofDomain) SetLengthBytes(val OptInt32) {
 	s.LengthBytes = val
 }
 
@@ -13919,7 +15601,7 @@ func (s *Trace) SetEmulated(val OptBool) {
 // Ref: #/components/schemas/TraceID
 type TraceID struct {
 	ID    string `json:"id"`
-	Utime uint64 `json:"utime"`
+	Utime int64  `json:"utime"`
 }
 
 // GetID returns the value of ID.
@@ -13928,7 +15610,7 @@ func (s *TraceID) GetID() string {
 }
 
 // GetUtime returns the value of Utime.
-func (s *TraceID) GetUtime() uint64 {
+func (s *TraceID) GetUtime() int64 {
 	return s.Utime
 }
 
@@ -13938,7 +15620,7 @@ func (s *TraceID) SetID(val string) {
 }
 
 // SetUtime sets the value of Utime.
-func (s *TraceID) SetUtime(val uint64) {
+func (s *TraceID) SetUtime(val int64) {
 	s.Utime = val
 }
 
@@ -13967,6 +15649,7 @@ type Transaction struct {
 	OrigStatus      AccountStatus      `json:"orig_status"`
 	EndStatus       AccountStatus      `json:"end_status"`
 	TotalFees       int64              `json:"total_fees"`
+	EndBalance      int64              `json:"end_balance"`
 	TransactionType TransactionType    `json:"transaction_type"`
 	StateUpdateOld  string             `json:"state_update_old"`
 	StateUpdateNew  string             `json:"state_update_new"`
@@ -13982,6 +15665,8 @@ type Transaction struct {
 	BouncePhase     OptBouncePhaseType `json:"bounce_phase"`
 	Aborted         bool               `json:"aborted"`
 	Destroyed       bool               `json:"destroyed"`
+	// Hex encoded boc with raw transaction.
+	Raw string `json:"raw"`
 }
 
 // GetHash returns the value of Hash.
@@ -14022,6 +15707,11 @@ func (s *Transaction) GetEndStatus() AccountStatus {
 // GetTotalFees returns the value of TotalFees.
 func (s *Transaction) GetTotalFees() int64 {
 	return s.TotalFees
+}
+
+// GetEndBalance returns the value of EndBalance.
+func (s *Transaction) GetEndBalance() int64 {
+	return s.EndBalance
 }
 
 // GetTransactionType returns the value of TransactionType.
@@ -14099,6 +15789,11 @@ func (s *Transaction) GetDestroyed() bool {
 	return s.Destroyed
 }
 
+// GetRaw returns the value of Raw.
+func (s *Transaction) GetRaw() string {
+	return s.Raw
+}
+
 // SetHash sets the value of Hash.
 func (s *Transaction) SetHash(val string) {
 	s.Hash = val
@@ -14137,6 +15832,11 @@ func (s *Transaction) SetEndStatus(val AccountStatus) {
 // SetTotalFees sets the value of TotalFees.
 func (s *Transaction) SetTotalFees(val int64) {
 	s.TotalFees = val
+}
+
+// SetEndBalance sets the value of EndBalance.
+func (s *Transaction) SetEndBalance(val int64) {
+	s.EndBalance = val
 }
 
 // SetTransactionType sets the value of TransactionType.
@@ -14212,6 +15912,11 @@ func (s *Transaction) SetAborted(val bool) {
 // SetDestroyed sets the value of Destroyed.
 func (s *Transaction) SetDestroyed(val bool) {
 	s.Destroyed = val
+}
+
+// SetRaw sets the value of Raw.
+func (s *Transaction) SetRaw(val string) {
+	s.Raw = val
 }
 
 // Ref: #/components/schemas/TransactionType
@@ -14304,6 +16009,62 @@ func (s *Transactions) GetTransactions() []Transaction {
 // SetTransactions sets the value of Transactions.
 func (s *Transactions) SetTransactions(val []Transaction) {
 	s.Transactions = val
+}
+
+// Ref: #/components/schemas/TrustType
+type TrustType string
+
+const (
+	TrustTypeWhitelist TrustType = "whitelist"
+	TrustTypeGraylist  TrustType = "graylist"
+	TrustTypeBlacklist TrustType = "blacklist"
+	TrustTypeNone      TrustType = "none"
+)
+
+// AllValues returns all TrustType values.
+func (TrustType) AllValues() []TrustType {
+	return []TrustType{
+		TrustTypeWhitelist,
+		TrustTypeGraylist,
+		TrustTypeBlacklist,
+		TrustTypeNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TrustType) MarshalText() ([]byte, error) {
+	switch s {
+	case TrustTypeWhitelist:
+		return []byte(s), nil
+	case TrustTypeGraylist:
+		return []byte(s), nil
+	case TrustTypeBlacklist:
+		return []byte(s), nil
+	case TrustTypeNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TrustType) UnmarshalText(data []byte) error {
+	switch TrustType(data) {
+	case TrustTypeWhitelist:
+		*s = TrustTypeWhitelist
+		return nil
+	case TrustTypeGraylist:
+		*s = TrustTypeGraylist
+		return nil
+	case TrustTypeBlacklist:
+		*s = TrustTypeBlacklist
+		return nil
+	case TrustTypeNone:
+		*s = TrustTypeNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/TvmStackRecord
@@ -14577,7 +16338,7 @@ type ValidatorsSet struct {
 	UtimeUntil  int                     `json:"utime_until"`
 	Total       int                     `json:"total"`
 	Main        int                     `json:"main"`
-	TotalWeight OptInt64                `json:"total_weight"`
+	TotalWeight OptString               `json:"total_weight"`
 	List        []ValidatorsSetListItem `json:"list"`
 }
 
@@ -14602,7 +16363,7 @@ func (s *ValidatorsSet) GetMain() int {
 }
 
 // GetTotalWeight returns the value of TotalWeight.
-func (s *ValidatorsSet) GetTotalWeight() OptInt64 {
+func (s *ValidatorsSet) GetTotalWeight() OptString {
 	return s.TotalWeight
 }
 
@@ -14632,7 +16393,7 @@ func (s *ValidatorsSet) SetMain(val int) {
 }
 
 // SetTotalWeight sets the value of TotalWeight.
-func (s *ValidatorsSet) SetTotalWeight(val OptInt64) {
+func (s *ValidatorsSet) SetTotalWeight(val OptString) {
 	s.TotalWeight = val
 }
 
@@ -14763,16 +16524,22 @@ func (s *ValueFlowJettonsItem) SetQuantity(val int64) {
 
 // Ref: #/components/schemas/WalletDNS
 type WalletDNS struct {
-	Address         string   `json:"address"`
-	IsWallet        bool     `json:"is_wallet"`
-	HasMethodPubkey bool     `json:"has_method_pubkey"`
-	HasMethodSeqno  bool     `json:"has_method_seqno"`
-	Names           []string `json:"names"`
+	Address         string         `json:"address"`
+	Account         AccountAddress `json:"account"`
+	IsWallet        bool           `json:"is_wallet"`
+	HasMethodPubkey bool           `json:"has_method_pubkey"`
+	HasMethodSeqno  bool           `json:"has_method_seqno"`
+	Names           []string       `json:"names"`
 }
 
 // GetAddress returns the value of Address.
 func (s *WalletDNS) GetAddress() string {
 	return s.Address
+}
+
+// GetAccount returns the value of Account.
+func (s *WalletDNS) GetAccount() AccountAddress {
+	return s.Account
 }
 
 // GetIsWallet returns the value of IsWallet.
@@ -14798,6 +16565,11 @@ func (s *WalletDNS) GetNames() []string {
 // SetAddress sets the value of Address.
 func (s *WalletDNS) SetAddress(val string) {
 	s.Address = val
+}
+
+// SetAccount sets the value of Account.
+func (s *WalletDNS) SetAccount(val AccountAddress) {
+	s.Account = val
 }
 
 // SetIsWallet sets the value of IsWallet.

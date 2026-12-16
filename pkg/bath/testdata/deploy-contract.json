@@ -10,7 +10,10 @@
          "Refund": null
        },
        "Success": true,
-       "Type": "TonTransfer"
+       "Type": "TonTransfer",
+       "BaseTransactions": [
+         "4ac45cea7c469c2c98b73b064d1588313f8cde5b356267418302801d5e94b17b"
+       ]
      },
      {
        "ContractDeploy": {
@@ -18,7 +21,10 @@
          "Interfaces": null
        },
        "Success": true,
-       "Type": "ContractDeploy"
+       "Type": "ContractDeploy",
+       "BaseTransactions": [
+         "657623f3db93397a3bb956e0e621d7a37e4ff27b80013a68f2dd91c8094b50e3"
+       ]
      }
    ],
    "Accounts": [
@@ -30,7 +36,7 @@
      },
      {
        "Account": "0:e351d7af505bbae196ea434b13db91adcdffc5063ff2d7b9f0f76139b3c7b99a",
-       "Ton": -5993073999,
+       "Ton": -6000000000,
        "Fee": 6926001,
        "Jettons": null
      }

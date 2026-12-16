@@ -30,6 +30,17 @@ type BlockHeader struct {
 	GenSoftware *GenSoftware
 	BlockExtra  BlockExtra
 	ValueFlow   ValueFlow
+	// TxQuantity is the number of transactions in this block.
+	TxQuantity int
+}
+
+type ReducedBlock struct {
+	tongo.BlockIDExt
+	MasterRef    *tongo.BlockID
+	Utime        int64
+	ParentBlocks []tongo.BlockID
+	ShardsBlocks []tongo.BlockID
+	TxQuantity   int
 }
 
 // GenSoftware describes version and capabilities of software that created a blockchain block.

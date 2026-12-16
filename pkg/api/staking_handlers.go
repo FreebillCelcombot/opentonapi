@@ -29,7 +29,7 @@ func (h *Handler) GetStakingPoolInfo(ctx context.Context, params oas.GetStakingP
 		return nil, toError(http.StatusBadRequest, err)
 	}
 	if w, prs := references.WhalesPools[pool.ID]; prs {
-		poolConfig, poolStatus, nominators, err := h.storage.GetWhalesPoolInfo(ctx, pool.ID)
+		poolConfig, poolStatus, nominators, stake, err := h.storage.GetWhalesPoolInfo(ctx, pool.ID)
 		if err != nil {
 			return nil, toError(http.StatusInternalServerError, err)
 		}
@@ -39,7 +39,7 @@ func (h *Handler) GetStakingPoolInfo(ctx context.Context, params oas.GetStakingP
 				Description: i18n.T(params.AcceptLanguage.Value, i18n.C{MessageID: "poolImplementationDescription", TemplateData: map[string]interface{}{"Deposit": poolConfig.MinStake / 1_000_000_000}}),
 				URL:         references.WhalesPoolImplementationsURL,
 			},
-			Pool: convertStakingWhalesPool(pool.ID, w, poolStatus, poolConfig, h.state.GetAPY(), true, nominators),
+			Pool: convertStakingWhalesPool(pool.ID, w, poolStatus, poolConfig, h.state.GetAPY(), true, nominators, stake),
 		}, nil
 	}
 	lPool, err := h.storage.GetLiquidPool(ctx, pool.ID)
@@ -51,14 +51,15 @@ func (h *Handler) GetStakingPoolInfo(ctx context.Context, params oas.GetStakingP
 			return nil, toError(http.StatusInternalServerError, err)
 		}
 		var cycleStart, cycleEnd uint32
-		if c, prs := config.Config.Get(34); prs {
-			var set tlb.ValidatorsSet
-			err = tlb.Unmarshal(&c.Value, &set)
-			if err != nil {
-				return nil, toError(http.StatusInternalServerError, err)
+		if param34 := config.ConfigParam34; param34 != nil {
+			switch param34.CurValidators.SumType {
+			case "Validators":
+				cycleEnd = param34.CurValidators.Validators.UtimeUntil + 65536/2 + 600 //magic fron @rulon
+				cycleStart = param34.CurValidators.Validators.UtimeSince
+			case "ValidatorsExt":
+				cycleEnd = param34.CurValidators.ValidatorsExt.UtimeUntil + 65536/2 + 600 //magic fron @rulon
+				cycleStart = param34.CurValidators.ValidatorsExt.UtimeSince
 			}
-			cycleEnd = set.Common().UtimeUntil + 65536/2 + 600 //magic fron @rulon
-			cycleStart = set.Common().UtimeSince
 		}
 		return &oas.GetStakingPoolInfoOK{
 			Implementation: oas.PoolImplementation{
@@ -72,7 +73,7 @@ func (h *Handler) GetStakingPoolInfo(ctx context.Context, params oas.GetStakingP
 	}
 	p, err := h.storage.GetTFPool(ctx, pool.ID)
 	if err != nil {
-		return nil, toError(http.StatusInternalServerError, fmt.Errorf("pool not found: %v", err.Error()))
+		return nil, toError(http.StatusNotFound, fmt.Errorf("pool not found: %v", err.Error()))
 	}
 
 	info, _ := h.addressBook.GetTFPoolInfo(p.Address)
@@ -89,11 +90,6 @@ func (h *Handler) GetStakingPoolInfo(ctx context.Context, params oas.GetStakingP
 
 func (h *Handler) GetStakingPools(ctx context.Context, params oas.GetStakingPoolsParams) (*oas.GetStakingPoolsOK, error) {
 	var result oas.GetStakingPoolsOK
-	tfPools, err := h.storage.GetTFPools(ctx, !params.IncludeUnverified.Value)
-	if err != nil {
-		return nil, toError(http.StatusInternalServerError, err)
-	}
-	var minTF, minWhales int64
 	var availableFor *tongo.AccountID
 	var participatePools []tongo.AccountID
 	if params.AvailableFor.IsSet() {
@@ -110,13 +106,12 @@ func (h *Handler) GetStakingPools(ctx context.Context, params oas.GetStakingPool
 			participatePools = append(participatePools, p.Pool)
 		}
 	}
+	tfPools, err := h.storage.GetTFPools(ctx, !params.IncludeUnverified.Value, availableFor)
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	var minTF, minWhales int64
 	for _, p := range tfPools {
-		if availableFor != nil && !slices.Contains(participatePools, p.Address) &&
-			(p.Nominators >= p.MaxNominators || //hide nominators without slots
-				p.ValidatorShare < 4000 || //hide validators which take less than 40%
-				p.MinNominatorStake < 10_000_000_000_000) { //hide nominators with unsafe minimal stake
-			continue
-		}
 		info, _ := h.addressBook.GetTFPoolInfo(p.Address)
 		pool := convertStakingTFPool(p, info, h.state.GetAPY())
 		if minTF == 0 || pool.MinStake < minTF {
@@ -137,17 +132,16 @@ func (h *Handler) GetStakingPools(ctx context.Context, params oas.GetStakingPool
 		}) { //hide pools which are not available for nominator
 			continue
 		}
-		poolConfig, poolStatus, nominatorsCount, err := h.storage.GetWhalesPoolInfo(ctx, k)
+		poolConfig, poolStatus, nominatorsCount, stake, err := h.storage.GetWhalesPoolInfo(ctx, k)
 		if err != nil {
 			continue
 		}
-		pool := convertStakingWhalesPool(k, w, poolStatus, poolConfig, h.state.GetAPY(), true, nominatorsCount)
+		pool := convertStakingWhalesPool(k, w, poolStatus, poolConfig, h.state.GetAPY(), true, nominatorsCount, stake)
 		if minWhales == 0 || pool.MinStake < minWhales {
 			minWhales = pool.MinStake
 		}
 		result.Pools = append(result.Pools, pool)
 	}
-
 	liquidPools, err := h.storage.GetLiquidPools(ctx, !params.IncludeUnverified.Value)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
@@ -157,21 +151,21 @@ func (h *Handler) GetStakingPools(ctx context.Context, params oas.GetStakingPool
 		return nil, toError(http.StatusInternalServerError, err)
 	}
 	var cycleStart, cycleEnd uint32
-	if c, prs := config.Config.Get(34); prs {
-		var set tlb.ValidatorsSet
-		err = tlb.Unmarshal(&c.Value, &set)
-		if err != nil {
-			return nil, toError(http.StatusInternalServerError, err)
+	if param34 := config.ConfigParam34; param34 != nil {
+		switch param34.CurValidators.SumType {
+		case "Validators":
+			cycleEnd = param34.CurValidators.Validators.UtimeUntil + 65536/2 + 600 //magic fron @rulon
+			cycleStart = param34.CurValidators.Validators.UtimeSince
+		case "ValidatorsExt":
+			cycleEnd = param34.CurValidators.ValidatorsExt.UtimeUntil + 65536/2 + 600 //magic fron @rulon
+			cycleStart = param34.CurValidators.ValidatorsExt.UtimeSince
 		}
-		cycleEnd = set.Common().UtimeUntil + 65536/2 + 600 //magic fron @rulon
-		cycleStart = set.Common().UtimeSince
 	}
 	for _, p := range liquidPools {
 		info, _ := h.addressBook.GetAddressInfoByAddress(p.Address)
 		p.Name = info.Name
 		result.Pools = append(result.Pools, convertLiquidStaking(p, cycleStart, cycleEnd))
 	}
-
 	slices.SortFunc(result.Pools, func(a, b oas.PoolInfo) int {
 		if a.Apy == b.Apy {
 			return 0
@@ -202,7 +196,6 @@ func (h *Handler) GetStakingPools(ctx context.Context, params oas.GetStakingPool
 			Socials:     references.TonstakersSocialLinks,
 		},
 	})
-
 	return &result, nil
 }
 

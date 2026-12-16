@@ -1,0 +1,39 @@
+{
+   "Actions": [
+     {
+       "JettonTransfer": {
+         "Comment": "",
+         "EncryptedComment": null,
+         "Jetton": "0:0871bd56a8daf413bace5e03b471b01942755b4b4ea6807daf801bed044ea9d1",
+         "Recipient": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325acb",
+         "Sender": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325acb",
+         "RecipientsWallet": "0:54d72ac7254c6e4b4a5a3066d41fc7f3f1f604fdf40d6784d6778f3b874e09da",
+         "SendersWallet": "0:54d72ac7254c6e4b4a5a3066d41fc7f3f1f604fdf40d6784d6778f3b874e09da",
+         "Amount": "1000000",
+         "Refund": null
+       },
+       "Success": true,
+       "Type": "JettonTransfer",
+       "BaseTransactions": [
+         "e7befadce3fc7a1f15f7119beb23a8e056c3e8db5fc807c72c488a740a08614b",
+         "d1e9668698b01c839bfa12be742d6c88ffe703a0790099bfbbb844c4d7edbdf0",
+         "ce8f1a1671581fa4a0c361cf3f58245b2978d10cef275b5179d7664b4bb0f4d3",
+         "fdf6c87af3c658bc5ce0eb8538c39ea7e204843a303ee1632e8eba88a807c5c9"
+       ]
+     }
+   ],
+   "Accounts": [
+     {
+       "Account": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325acb",
+       "Ton": -45253770,
+       "Fee": 8423384,
+       "Jettons": null
+     },
+     {
+       "Account": "0:54d72ac7254c6e4b4a5a3066d41fc7f3f1f604fdf40d6784d6778f3b874e09da",
+       "Ton": 480508,
+       "Fee": 36349878,
+       "Jettons": null
+     }
+   ]
+ }

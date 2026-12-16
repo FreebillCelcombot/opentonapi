@@ -5,11 +5,16 @@
          "Nft": "0:e9e4f4862e0d51ca1fc454b89808ea45bf6ca34c0867375e8c070833f553a29e",
          "Buyer": "0:fe98106451d88f11b91d962dbaf032ac43134cc8f3470fb683312c258971b9ed",
          "Seller": "0:bbf8ca0967809097d1aa67afee9cb2db2b9aa5e5f66c50a5c92033dc57b1cc23",
-         "AuctionType": "basic",
+         "AuctionType": "getgems",
          "Price": 1200000000
        },
        "Success": true,
-       "Type": "NftPurchase"
+       "Type": "NftPurchase",
+       "BaseTransactions": [
+         "bccf47a1994af80196b94000b1d3a7bd92a046ca0a8a26db690802457da1d5cf",
+         "3a30ad237eedde236d8aad4e1506e249d70fb6eb245c4d776ecb24df38d628d9",
+         "af46d4ce6a8f0341e9e0cadb0ca81827c89b07228052aa4f24aef0b8ba1110d3"
+       ]
      },
      {
        "TonTransfer": {
@@ -21,7 +26,10 @@
          "Refund": null
        },
        "Success": true,
-       "Type": "TonTransfer"
+       "Type": "TonTransfer",
+       "BaseTransactions": [
+         "5191af8acbf473017d2df1b164fd686f0d107278104597d89040104a7c63b9e7"
+       ]
      },
      {
        "TonTransfer": {
@@ -33,7 +41,10 @@
          "Refund": null
        },
        "Success": true,
-       "Type": "TonTransfer"
+       "Type": "TonTransfer",
+       "BaseTransactions": [
+         "6f7fa225314b344d390ef9c1a451ea4c01b32528bf3341f215ad7787b6bc9694"
+       ]
      },
      {
        "TonTransfer": {
@@ -45,37 +56,40 @@
          "Refund": null
        },
        "Success": true,
-       "Type": "TonTransfer"
+       "Type": "TonTransfer",
+       "BaseTransactions": [
+         "ec4e20e6047390f1202af08d2c4df336d8e843ea015d488832404898c54ffda2"
+       ]
      }
    ],
    "Accounts": [
      {
        "Account": "0:82e5172540cc7b9aeb8dfa6a82c2053f7008f484f94472efa369a9628a8c896a",
-       "Ton": 2536482,
+       "Ton": -17302186,
        "Fee": 19838668,
        "Jettons": null
      },
      {
        "Account": "0:bbf8ca0967809097d1aa67afee9cb2db2b9aa5e5f66c50a5c92033dc57b1cc23",
-       "Ton": 15000000000,
+       "Ton": 14998449978,
        "Fee": 1550022,
        "Jettons": null
      },
      {
        "Account": "0:e9e4f4862e0d51ca1fc454b89808ea45bf6ca34c0867375e8c070833f553a29e",
-       "Ton": -605446,
+       "Ton": -20881314,
        "Fee": 20275868,
        "Jettons": null
      },
      {
        "Account": "0:eb2eaf97ea32993470127208218748758a88374ad2bbd739fc75c9ab3a3f233d",
-       "Ton": 750000000,
+       "Ton": 749284971,
        "Fee": 715029,
        "Jettons": null
      },
      {
        "Account": "0:fe98106451d88f11b91d962dbaf032ac43134cc8f3470fb683312c258971b9ed",
-       "Ton": -15751931036,
+       "Ton": -15758754061,
        "Fee": 6823025,
        "Jettons": null
      }

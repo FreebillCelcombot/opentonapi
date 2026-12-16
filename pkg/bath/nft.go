@@ -2,31 +2,38 @@ package bath
 
 import (
 	"fmt"
+
 	"github.com/tonkeeper/opentonapi/internal/g"
 	"github.com/tonkeeper/tongo/abi"
 )
 
 var NftTransferNotifyStraw = Straw[BubbleNftTransfer]{
-	CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.NftOwnershipAssignedMsgOp)},
-	Builder: func(newAction *BubbleNftTransfer, bubble *Bubble) error {
-		receiverTx := bubble.Info.(BubbleTx)
-		transfer := receiverTx.decodedBody.Value.(abi.NftOwnershipAssignedMsgBody)
-		newAction.success = true
-		if receiverTx.inputFrom == nil {
-			return fmt.Errorf("nft transfer notify without sender")
-		}
-		newAction.account = *receiverTx.inputFrom
-		if newAction.sender == nil {
-			newAction.sender = parseAccount(transfer.PrevOwner)
-		}
-		newAction.recipient = &receiverTx.account
-		newAction.payload = transfer.ForwardPayload.Value
-		return nil
+	CheckFuncs: []bubbleCheck{IsTx, HasInterface(abi.NftItem)},
+	Children: []Straw[BubbleNftTransfer]{
+		{
+			CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.NftOwnershipAssignedMsgOp)},
+			Builder: func(newAction *BubbleNftTransfer, bubble *Bubble) error {
+				receiverTx := bubble.Info.(BubbleTx)
+				transfer := receiverTx.decodedBody.Value.(abi.NftOwnershipAssignedMsgBody)
+				newAction.success = true
+				if receiverTx.inputFrom == nil {
+					return fmt.Errorf("nft transfer notify without sender")
+				}
+				newAction.account = *receiverTx.inputFrom
+				newAction.recipient = &receiverTx.account
+				newAction.payload = transfer.ForwardPayload.Value
+				return nil
+			},
+		},
+		{
+			CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.ExcessMsgOp)},
+			Optional:   true,
+		},
 	},
 }
 
 var NftTransferStraw = Straw[BubbleNftTransfer]{
-	CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.NftTransferMsgOp)},
+	CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.NftTransferMsgOp), HasInterface(abi.NftItem)},
 	Builder: func(newAction *BubbleNftTransfer, bubble *Bubble) error {
 		tx := bubble.Info.(BubbleTx)
 		transfer := tx.decodedBody.Value.(abi.NftTransferMsgBody)
@@ -40,7 +47,17 @@ var NftTransferStraw = Straw[BubbleNftTransfer]{
 		return nil
 	},
 	Children: []Straw[BubbleNftTransfer]{
-		Optional(NftTransferNotifyStraw),
+		{
+			CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.NftOwnershipAssignedMsgOp)},
+			Optional:   true,
+			Builder: func(newAction *BubbleNftTransfer, bubble *Bubble) error {
+				receiverTx := bubble.Info.(BubbleTx)
+				transfer := receiverTx.decodedBody.Value.(abi.NftOwnershipAssignedMsgBody)
+				newAction.success = true
+				newAction.payload = transfer.ForwardPayload.Value
+				return nil
+			},
+		},
 		{
 			CheckFuncs: []bubbleCheck{IsTx, HasOperation(abi.ExcessMsgOp)},
 			Optional:   true,

@@ -14,7 +14,8 @@ type JettonWallet struct {
 	OwnerAddress *tongo.AccountID
 	// JettonAddress of a jetton master.
 	JettonAddress tongo.AccountID
-	Code          []byte
+	Lock          *JettonWalletLockData
+	Extensions    []string
 }
 
 type JettonHolder struct {
@@ -29,4 +30,10 @@ type JettonMaster struct {
 	Address     tongo.AccountID
 	TotalSupply big.Int
 	Mintable    bool
+	Admin       *tongo.AccountID
+}
+
+type JettonWalletLockData struct {
+	FullBalance decimal.Decimal
+	UnlockTime  int64
 }

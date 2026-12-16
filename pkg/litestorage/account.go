@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"time"
 
 	"github.com/tonkeeper/tongo/tlb"
 	tongoWallet "github.com/tonkeeper/tongo/wallet"
@@ -30,10 +31,11 @@ func (s *LiteStorage) SearchAccountsByPubKey(pubKey ed25519.PublicKey) ([]tongo.
 		tongoWallet.V2R1, tongoWallet.V2R2,
 		tongoWallet.V3R1, tongoWallet.V3R2,
 		tongoWallet.V4R1, tongoWallet.V4R2,
+		tongoWallet.V5Beta,
 	}
 	var walletAddresses []tongo.AccountID
 	for _, version := range versions {
-		walletAddress, err := tongoWallet.GenerateWalletAddress(pubKey, version, 0, nil)
+		walletAddress, err := tongoWallet.GenerateWalletAddress(pubKey, version, nil, 0, nil)
 		if err != nil {
 			continue
 		}
@@ -45,4 +47,13 @@ func (s *LiteStorage) SearchAccountsByPubKey(pubKey ed25519.PublicKey) ([]tongo.
 
 func (s *LiteStorage) GetAccountDiff(ctx context.Context, account tongo.AccountID, startTime int64, endTime int64) (int64, error) {
 	return 0, errors.New("not implemented")
+}
+
+func (s *LiteStorage) GetLatencyAndLastMasterchainSeqno(ctx context.Context) (int64, uint32, error) {
+	blockHeader, err := s.LastMasterchainBlockHeader(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	latency := time.Now().Unix() - int64(blockHeader.GenUtime)
+	return latency, blockHeader.Seqno, nil
 }

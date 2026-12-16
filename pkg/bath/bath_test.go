@@ -13,7 +13,7 @@ import (
 	"github.com/tonkeeper/opentonapi/internal/g"
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/tongo"
-	"github.com/tonkeeper/tongo/config"
+	"github.com/tonkeeper/tongo/liteapi"
 	"go.uber.org/zap"
 
 	"github.com/tonkeeper/opentonapi/pkg/litestorage"
@@ -34,11 +34,11 @@ type accountValueFlow struct {
 type result struct {
 	Actions  []Action
 	Accounts []accountValueFlow
+	Extra    *int64 `json:"Extra,omitempty"`
 }
 
 type mockInfoSource struct {
 	OnJettonMastersForWallets func(ctx context.Context, wallets []tongo.AccountID) (map[tongo.AccountID]tongo.AccountID, error)
-	OnGetGemsContracts        func(ctx context.Context, getGems []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error)
 	OnNftSaleContracts        func(ctx context.Context, contracts []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error)
 }
 
@@ -57,13 +57,6 @@ func (m *mockInfoSource) JettonMastersForWallets(ctx context.Context, wallets []
 	return m.OnJettonMastersForWallets(ctx, wallets)
 }
 
-func (m *mockInfoSource) GetGemsContracts(ctx context.Context, getGems []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error) {
-	if m.OnGetGemsContracts == nil {
-		return map[tongo.AccountID]core.NftSaleContract{}, nil
-	}
-	return m.OnGetGemsContracts(ctx, getGems)
-}
-
 func (m *mockInfoSource) STONfiPools(ctx context.Context, pools []tongo.AccountID) (map[tongo.AccountID]core.STONfiPool, error) {
 	return map[tongo.AccountID]core.STONfiPool{}, nil
 }
@@ -71,17 +64,11 @@ func (m *mockInfoSource) STONfiPools(ctx context.Context, pools []tongo.AccountI
 var _ core.InformationSource = &mockInfoSource{}
 
 func TestFindActions(t *testing.T) {
-	var servers []config.LiteServer
-	if env, ok := os.LookupEnv("LITE_SERVERS"); ok {
-		var err error
-		servers, err = config.ParseLiteServersEnvVar(env)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	cli, err := liteapi.NewClient(liteapi.FromEnvsOrMainnet())
+	require.Nil(t, err)
 
 	storage, err := litestorage.NewLiteStorage(zap.L(),
-		litestorage.WithLiteServers(servers),
+		cli,
 		litestorage.WithPreloadAccounts([]tongo.AccountID{
 			tongo.MustParseAccountID("EQAs87W4yJHlF8mt29ocA4agnMrLsOP69jC1HPyBUjJay-7l"),
 			tongo.MustParseAccountID("0:54887d7c01ead183691a703afff08adc7b653fba2022df3a4963dae5171aa2ca"),
@@ -131,6 +118,21 @@ func TestFindActions(t *testing.T) {
 			tongo.MustParseBlockID("(0,8000000000000000,38474426)"),
 			// dedust swap
 			tongo.MustParseBlockID("(0,8000000000000000,38293409)"),
+			// dedust swap from TON
+			tongo.MustParseBlockID("(0,a000000000000000,45489132)"),
+			tongo.MustParseBlockID("(0,d000000000000000,45499358)"),
+			tongo.MustParseBlockID("(0,a000000000000000,45489138)"),
+			tongo.MustParseBlockID("(0,6000000000000000,45501242)"),
+			tongo.MustParseBlockID("(0,f000000000000000,45499384)"),
+			tongo.MustParseBlockID("(0,2000000000000000,45500261)"),
+			tongo.MustParseBlockID("(0,a000000000000000,45489148)"),
+			// dedust swap to TON
+			tongo.MustParseBlockID("(0,2000000000000000,45500987)"),
+			tongo.MustParseBlockID("(0,d000000000000000,45500297)"),
+			tongo.MustParseBlockID("(0,2000000000000000,45500992)"),
+			tongo.MustParseBlockID("(0,9000000000000000,45489907)"),
+			tongo.MustParseBlockID("(0,d000000000000000,45500305)"),
+			tongo.MustParseBlockID("(0,2000000000000000,45500998)"),
 			// wton mint
 			tongo.MustParseBlockID("(0,8000000000000000,38493203)"),
 			// buy nft on fragment
@@ -139,6 +141,29 @@ func TestFindActions(t *testing.T) {
 			tongo.MustParseBlockID("(0,8000000000000000,38912382)"),
 			// telemint deploy
 			tongo.MustParseBlockID("(0,8000000000000000,38603492)"),
+			// jetton transfer to another person
+			tongo.MustParseBlockID("(0,8000000000000000,39685391)"),
+			// ihr fee
+			tongo.MustParseBlockID("(0,8000000000000000,40834551)"),
+			// failed transfer with gas fee 1 TON
+			tongo.MustParseBlockID("(0,a800000000000000,42491964)"),
+			// jetton mint
+			tongo.MustParseBlockID("(0,4000000000000000,42924030)"),
+			tongo.MustParseBlockID("(0,4000000000000000,42924031)"),
+			tongo.MustParseBlockID("(0,c000000000000000,42921231)"),
+			tongo.MustParseBlockID("(0,4000000000000000,42924037)"),
+			tongo.MustParseBlockID("(0,c000000000000000,42921237)"),
+			tongo.MustParseBlockID("(0,4000000000000000,42924043)"),
+			// disintar purchase
+			tongo.MustParseBlockID("(0,8000000000000000,35667628)"),
+			//cut jetton transfer
+			tongo.MustParseBlockID("(0,8000000000000000,43480182)"),
+			// jetton transfer to myself
+			tongo.MustParseBlockID("(0,8000000000000000,34392947)"),
+			// simple transfer
+			tongo.MustParseBlockID("(0,8000000000000000,34021598)"),
+			// nft transfer
+			tongo.MustParseBlockID("(0,8000000000000000,33600829)"),
 		}),
 	)
 
@@ -146,13 +171,14 @@ func TestFindActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	type Case struct {
-		name           string
+		name string
+		// account is used to calculate extra, if set.
 		account        string
 		hash           string
 		filenamePrefix string
 		source         core.InformationSource
 		valueFlow      ValueFlow
-		straws         []StrawFunc
+		straws         []Merger
 	}
 	for _, c := range []Case{
 		{
@@ -170,7 +196,7 @@ func TestFindActions(t *testing.T) {
 			hash:           "8feb00edd889f8a36fb8af5b4d5370190fcbe872088cd1247c445e3c3b39a795",
 			filenamePrefix: "getgems-nft-purchase",
 			source: &mockInfoSource{
-				OnGetGemsContracts: func(ctx context.Context, getGems []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error) {
+				OnNftSaleContracts: func(ctx context.Context, getGems []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error) {
 					return map[tongo.AccountID]core.NftSaleContract{
 						tongo.MustParseAccountID("0:4495a1921ab497b0eacee0d78838f8aeaba12481c29ec592c7fd5cbdd5b5ad0e"): {
 							NftPrice: 1_200_000_000,
@@ -206,9 +232,19 @@ func TestFindActions(t *testing.T) {
 			filenamePrefix: "subscription-prolongation",
 		},
 		{
-			name:           "jetton transfer",
+			name:           "jetton transfer to myself",
 			hash:           "75a0c3eef9a40479f3dd1fc82ff3728b9547a89044adb72862384c01428553bc",
-			filenamePrefix: "jetton-transfer",
+			filenamePrefix: "jetton-transfer-to-myself",
+		},
+		{
+			name:           "jetton transfer to another person",
+			hash:           "e3d4dfb292db3bb612b7b9b1a0c6ae658a58a249b1152a4cd6bc1e4a60068e21",
+			filenamePrefix: "jetton-transfer-to-another-person",
+		},
+		{
+			name:           "cut jetton transfer",
+			hash:           "36eabfbae72435be9bb60a0e79dfb9846509b40c4848516ca73edcfae1b97dfe",
+			filenamePrefix: "cut-jetton-transfer",
 		},
 		{
 			name:           "tf nominator deposit",
@@ -261,9 +297,19 @@ func TestFindActions(t *testing.T) {
 			filenamePrefix: "tonstake-withdraw",
 		},
 		{
-			name:           "dedust swap",
+			name:           "dedust swap jettons",
 			hash:           "831c7f1efaef9ac58fd39981468cea2bbd9c86a1bb72fc425cfc7734ae4a282f",
-			filenamePrefix: "dedust-swap",
+			filenamePrefix: "dedust-swap-jettons",
+		},
+		{
+			name:           "dedust swap from TON",
+			hash:           "05536d0c200ac0d02f93e369fe29571c13b734b7f741c9fb366786d8144f1430",
+			filenamePrefix: "dedust-swap-from-ton",
+		},
+		{
+			name:           "dedust swap to TON",
+			hash:           "d2249d07091e57c43bcc6978db643dc6af14755e115ac48f6630a315b5e53498",
+			filenamePrefix: "dedust-swap-to-ton",
 		},
 		{
 			name:           "wton mint",
@@ -275,7 +321,7 @@ func TestFindActions(t *testing.T) {
 			hash:           "9900285c0f5a7cc18bdb61564013452461ead3bba84c6feb5195921e443cd79e",
 			filenamePrefix: "getgetms-cancel-sale",
 			source: &mockInfoSource{
-				OnGetGemsContracts: func(ctx context.Context, getGems []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error) {
+				OnNftSaleContracts: func(ctx context.Context, getGems []tongo.AccountID) (map[tongo.AccountID]core.NftSaleContract, error) {
 					return map[tongo.AccountID]core.NftSaleContract{
 						tongo.MustParseAccountID("0:30635bdaa6736ad1ed89146b5a34e2cc21e9eca51031a463fe4c89a537304547"): {
 							NftPrice: 1_200_000_000_000,
@@ -289,19 +335,21 @@ func TestFindActions(t *testing.T) {
 			name:           "multiple call contracts",
 			hash:           "e87ec0ae9ebdba400b82887462dd0908a954fe2165c1a89775742d85a5e2a5f8",
 			filenamePrefix: "multiple-call-contracts",
-			straws: []StrawFunc{
-				NftTransferStraw.Merge,
-				NftTransferNotifyStraw.Merge,
-				FindJettonTransfer,
+			straws: []Merger{
+				NftTransferStraw,
+				NftTransferNotifyStraw,
+				JettonTransferPTONStraw,
+				JettonTransferClassicStraw,
 			},
 		},
 		{
 			name:           "megatonfi swap",
 			hash:           "6a4c8e0dca5b052ab75f535df9d42ede949054f0004d3dd7aa6197af9dff0e1e",
 			filenamePrefix: "megatonfi-swap",
-			straws: []StrawFunc{
-				FindJettonTransfer,
-				MegatonFiJettonSwap.Merge,
+			straws: []Merger{
+				JettonTransferPTONStraw,
+				JettonTransferClassicStraw,
+				MegatonFiJettonSwap,
 			},
 		},
 		{
@@ -328,6 +376,23 @@ func TestFindActions(t *testing.T) {
 			name:           "domain renew",
 			hash:           "bcc48fcebc9635febcd1834ef40e1afab71c3ab46dd81ddf1d267474dae13923",
 			filenamePrefix: "domain-renew",
+		},
+		{
+			name:           "ihr fee",
+			hash:           "2da9737c4da572382f7a5abfdb923f223455280089f4b627c6cb028b2b8350d2",
+			filenamePrefix: "ihr-fee",
+			account:        "0:6ccd325a858c379693fae2bcaab1c2906831a4e10a6c3bb44ee8b615bca1d220",
+		},
+		{
+			name:           "failed transfer with gas fee 1 TON",
+			account:        "0:a4a11a78384f92154a0c12761f2f7bc5e374f703335f5bc8f24c2e32ce4f1c26",
+			hash:           "cf2eb5eb694dc3134cfb10135807efe08b4183267564c1fd04906526297e8c7f",
+			filenamePrefix: "failed-transfer-with-gas-fee-1-TON",
+		},
+		{
+			name:           "governance jetton mint",
+			hash:           "e27cdf1d6987a3e74dc8d9c4a52a5b22112fe3946d0dceadf8160b74f80b9d46",
+			filenamePrefix: "governance_jetton_mint",
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -368,6 +433,11 @@ func TestFindActions(t *testing.T) {
 			sort.Slice(results.Accounts, func(i, j int) bool {
 				return results.Accounts[i].Account < results.Accounts[j].Account
 			})
+			if len(c.account) > 0 {
+				accountID := tongo.MustParseAccountID(c.account)
+				extra := actionsList.Extra(accountID)
+				results.Extra = &extra
+			}
 			outputFilename := fmt.Sprintf("testdata/%v.output.json", c.filenamePrefix)
 			bs, err := json.MarshalIndent(results, " ", "  ")
 			require.Nil(t, err)

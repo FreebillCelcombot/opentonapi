@@ -68,6 +68,24 @@ type Handler interface {
 	//
 	// GET /v2/blockchain/accounts/{account_id}/methods/{method_name}
 	ExecGetMethodForBlockchainAccount(ctx context.Context, params ExecGetMethodForBlockchainAccountParams) (*MethodExecutionResult, error)
+	// GaslessConfig implements gaslessConfig operation.
+	//
+	// Returns configuration of gasless transfers.
+	//
+	// GET /v2/gasless/config
+	GaslessConfig(ctx context.Context) (*GaslessConfig, error)
+	// GaslessEstimate implements gaslessEstimate operation.
+	//
+	// Estimates the cost of the given messages and returns a payload to sign.
+	//
+	// POST /v2/gasless/estimate/{master_id}
+	GaslessEstimate(ctx context.Context, req *GaslessEstimateReq, params GaslessEstimateParams) (*SignRawParams, error)
+	// GaslessSend implements gaslessSend operation.
+	//
+	// Submits the signed gasless transaction message to the network.
+	//
+	// POST /v2/gasless/send
+	GaslessSend(ctx context.Context, req *GaslessSendReq) error
 	// GetAccount implements getAccount operation.
 	//
 	// Get human-friendly information about an account without low-level details.
@@ -108,6 +126,32 @@ type Handler interface {
 	//
 	// POST /v2/tonconnect/stateinit
 	GetAccountInfoByStateInit(ctx context.Context, req *GetAccountInfoByStateInitReq) (*AccountInfoByStateInit, error)
+	// GetAccountInscriptions implements getAccountInscriptions operation.
+	//
+	// Get all inscriptions by owner address. It's experimental API and can be dropped in the future.
+	//
+	// GET /v2/experimental/accounts/{account_id}/inscriptions
+	GetAccountInscriptions(ctx context.Context, params GetAccountInscriptionsParams) (*InscriptionBalances, error)
+	// GetAccountInscriptionsHistory implements getAccountInscriptionsHistory operation.
+	//
+	// Get the transfer inscriptions history for account. It's experimental API and can be dropped in the
+	// future.
+	//
+	// GET /v2/experimental/accounts/{account_id}/inscriptions/history
+	GetAccountInscriptionsHistory(ctx context.Context, params GetAccountInscriptionsHistoryParams) (*AccountEvents, error)
+	// GetAccountInscriptionsHistoryByTicker implements getAccountInscriptionsHistoryByTicker operation.
+	//
+	// Get the transfer inscriptions history for account. It's experimental API and can be dropped in the
+	// future.
+	//
+	// GET /v2/experimental/accounts/{account_id}/inscriptions/{ticker}/history
+	GetAccountInscriptionsHistoryByTicker(ctx context.Context, params GetAccountInscriptionsHistoryByTickerParams) (*AccountEvents, error)
+	// GetAccountJettonBalance implements getAccountJettonBalance operation.
+	//
+	// Get Jetton balance by owner address.
+	//
+	// GET /v2/accounts/{account_id}/jettons/{jetton_id}
+	GetAccountJettonBalance(ctx context.Context, params GetAccountJettonBalanceParams) (*JettonBalance, error)
 	// GetAccountJettonHistoryByID implements getAccountJettonHistoryByID operation.
 	//
 	// Get the transfer jetton history for account and jetton.
@@ -126,6 +170,12 @@ type Handler interface {
 	//
 	// GET /v2/accounts/{account_id}/jettons/history
 	GetAccountJettonsHistory(ctx context.Context, params GetAccountJettonsHistoryParams) (*AccountEvents, error)
+	// GetAccountMultisigs implements getAccountMultisigs operation.
+	//
+	// Get account's multisigs.
+	//
+	// GET /v2/accounts/{account_id}/multisigs
+	GetAccountMultisigs(ctx context.Context, params GetAccountMultisigsParams) (*Multisigs, error)
 	// GetAccountNftHistory implements getAccountNftHistory operation.
 	//
 	// Get the transfer nft history.
@@ -173,7 +223,7 @@ type Handler interface {
 	// Get human-friendly information about several accounts without low-level details.
 	//
 	// POST /v2/accounts/_bulk
-	GetAccounts(ctx context.Context, req OptGetAccountsReq) (*Accounts, error)
+	GetAccounts(ctx context.Context, req OptGetAccountsReq, params GetAccountsParams) (*Accounts, error)
 	// GetAllAuctions implements getAllAuctions operation.
 	//
 	// Get all auctions.
@@ -216,6 +266,14 @@ type Handler interface {
 	//
 	// GET /v2/blockchain/masterchain/{masterchain_seqno}/config
 	GetBlockchainConfigFromBlock(ctx context.Context, params GetBlockchainConfigFromBlockParams) (*BlockchainConfig, error)
+	// GetBlockchainMasterchainBlocks implements getBlockchainMasterchainBlocks operation.
+	//
+	// Get all blocks in all shards and workchains between target and previous masterchain block
+	// according to shards last blocks snapshot in masterchain.  We don't recommend to build your app
+	// around this method because it has problem with scalability and will work very slow in the future.
+	//
+	// GET /v2/blockchain/masterchain/{masterchain_seqno}/blocks
+	GetBlockchainMasterchainBlocks(ctx context.Context, params GetBlockchainMasterchainBlocksParams) (*BlockchainBlocks, error)
 	// GetBlockchainMasterchainHead implements getBlockchainMasterchainHead operation.
 	//
 	// Get last known masterchain block.
@@ -228,6 +286,14 @@ type Handler interface {
 	//
 	// GET /v2/blockchain/masterchain/{masterchain_seqno}/shards
 	GetBlockchainMasterchainShards(ctx context.Context, params GetBlockchainMasterchainShardsParams) (*BlockchainBlockShards, error)
+	// GetBlockchainMasterchainTransactions implements getBlockchainMasterchainTransactions operation.
+	//
+	// Get all transactions in all shards and workchains between target and previous masterchain block
+	// according to shards last blocks snapshot in masterchain. We don't recommend to build your app
+	// around this method because it has problem with scalability and will work very slow in the future.
+	//
+	// GET /v2/blockchain/masterchain/{masterchain_seqno}/transactions
+	GetBlockchainMasterchainTransactions(ctx context.Context, params GetBlockchainMasterchainTransactionsParams) (*Transactions, error)
 	// GetBlockchainRawAccount implements getBlockchainRawAccount operation.
 	//
 	// Get low-level information about an account taken directly from the blockchain.
@@ -281,6 +347,13 @@ type Handler interface {
 	//
 	// GET /v2/events/{event_id}
 	GetEvent(ctx context.Context, params GetEventParams) (*Event, error)
+	// GetInscriptionOpTemplate implements getInscriptionOpTemplate operation.
+	//
+	// Return comment for making operation with inscription. please don't use it if you don't know what
+	// you are doing.
+	//
+	// GET /v2/experimental/inscriptions/op-template
+	GetInscriptionOpTemplate(ctx context.Context, params GetInscriptionOpTemplateParams) (*GetInscriptionOpTemplateOK, error)
 	// GetItemsFromCollection implements getItemsFromCollection operation.
 	//
 	// Get NFT items from collection by collection address.
@@ -299,6 +372,12 @@ type Handler interface {
 	//
 	// GET /v2/jettons/{account_id}
 	GetJettonInfo(ctx context.Context, params GetJettonInfoParams) (*JettonInfo, error)
+	// GetJettonTransferPayload implements getJettonTransferPayload operation.
+	//
+	// Get jetton's custom payload and state init required for transfer.
+	//
+	// GET /v2/jettons/{jetton_id}/transfer/{account_id}/payload
+	GetJettonTransferPayload(ctx context.Context, params GetJettonTransferPayloadParams) (*JettonTransferPayload, error)
 	// GetJettons implements getJettons operation.
 	//
 	// Get a list of all indexed jetton masters in the blockchain.
@@ -311,6 +390,18 @@ type Handler interface {
 	//
 	// GET /v2/events/{event_id}/jettons
 	GetJettonsEvents(ctx context.Context, params GetJettonsEventsParams) (*Event, error)
+	// GetMarketsRates implements getMarketsRates operation.
+	//
+	// Get the TON price from markets.
+	//
+	// GET /v2/rates/markets
+	GetMarketsRates(ctx context.Context) (*GetMarketsRatesOK, error)
+	// GetMultisigAccount implements getMultisigAccount operation.
+	//
+	// Get multisig account info.
+	//
+	// GET /v2/multisig/{account_id}
+	GetMultisigAccount(ctx context.Context, params GetMultisigAccountParams) (*Multisig, error)
 	// GetNftCollection implements getNftCollection operation.
 	//
 	// Get NFT collection by collection address.
@@ -341,9 +432,16 @@ type Handler interface {
 	//
 	// POST /v2/nfts/_bulk
 	GetNftItemsByAddresses(ctx context.Context, req OptGetNftItemsByAddressesReq) (*NftItems, error)
+	// GetOutMsgQueueSizes implements getOutMsgQueueSizes operation.
+	//
+	// Get out msg queue sizes.
+	//
+	// GET /v2/liteserver/get_out_msg_queue_sizes
+	GetOutMsgQueueSizes(ctx context.Context) (*GetOutMsgQueueSizesOK, error)
 	// GetRates implements getRates operation.
 	//
-	// Get the token price to the currency.
+	// Get the token price in the chosen currency for display only. Don’t use this for financial
+	// transactions.
 	//
 	// GET /v2/rates
 	GetRates(ctx context.Context, params GetRatesParams) (*GetRatesOK, error)
@@ -437,6 +535,12 @@ type Handler interface {
 	//
 	// GET /v2/liteserver/get_transactions/{account_id}
 	GetRawTransactions(ctx context.Context, params GetRawTransactionsParams) (*GetRawTransactionsOK, error)
+	// GetReducedBlockchainBlocks implements getReducedBlockchainBlocks operation.
+	//
+	// Get reduced blockchain blocks data.
+	//
+	// GET /v2/blockchain/reduced/blocks
+	GetReducedBlockchainBlocks(ctx context.Context, params GetReducedBlockchainBlocksParams) (*ReducedBlocks, error)
 	// GetStakingPoolHistory implements getStakingPoolHistory operation.
 	//
 	// Pool history.
@@ -515,6 +619,12 @@ type Handler interface {
 	//
 	// PUT /v2/wallet/backup
 	SetWalletBackup(ctx context.Context, req SetWalletBackupReq, params SetWalletBackupParams) error
+	// Status implements status operation.
+	//
+	// Status.
+	//
+	// GET /v2/status
+	Status(ctx context.Context) (*ServiceStatus, error)
 	// TonConnectProof implements tonConnectProof operation.
 	//
 	// Account verification and token issuance.

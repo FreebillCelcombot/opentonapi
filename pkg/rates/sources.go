@@ -1,380 +1,142 @@
 package rates
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"math"
-	"net/http"
+	"sort"
 	"strconv"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
-
-	"github.com/labstack/gommon/log"
 	"github.com/tonkeeper/opentonapi/pkg/references"
 	"github.com/tonkeeper/tongo"
-	"github.com/tonkeeper/tongo/tep64"
 	"github.com/tonkeeper/tongo/ton"
+	"go.uber.org/zap"
 )
 
-var errorsCounter = promauto.NewCounterVec(prometheus.CounterOpts{
-	Name: "rates_getter_errors_total",
-}, []string{"source"})
-
-type storage interface {
-	GetJettonMasterMetadata(ctx context.Context, master tongo.AccountID) (tep64.Metadata, error)
-}
-
 func (m *Mock) GetCurrentRates() (map[string]float64, error) {
-	rates := make(map[string]float64)
+	// List of special jettons for which prices are calculated based on contract's GET methods
+	const (
+		tonstakers string = "tonstakers"
+		bemo       string = "bemo"
+		slpTokens  string = "slp_tokens"
+	)
 
-	fiatPrices := getCoinbaseFiatPrices()
-	for currency, rate := range getExchangerateFiatPrices() {
-		if _, ok := fiatPrices[currency]; !ok {
-			fiatPrices[currency] = rate
-		}
-	}
-	tonPriceOKX := getTonOKXPrice()
-	tonPriceHuobi := getTonHuobiPrice()
-	if tonPriceOKX == 0 && tonPriceHuobi == 0 {
-		errorsCounter.WithLabelValues("ton_price").Inc()
-		return nil, fmt.Errorf("failed to get ton price")
-	}
-	meanTonPriceToUSD := (tonPriceHuobi + tonPriceOKX) / 2
-
-	pools, err := m.getDedustPool()
+	marketsPrice, err := m.GetCurrentMarketsTonPrice()
 	if err != nil {
-		log.Errorf("dedust pool %v", err)
-		errorsCounter.WithLabelValues("dedust").Inc()
+		return map[string]float64{}, err
+	}
+	medianTonPriceToUsd, err := getMedianTonPrice(marketsPrice)
+	if err != nil {
+		return map[string]float64{}, err
+	}
+	pools := m.getPools()
+	fiatPrices := getFiatPrices(medianTonPriceToUsd)
+
+	retry := func(label string, tonPrice float64, task func(tonPrice float64) (map[ton.AccountID]float64, error)) (map[ton.AccountID]float64, error) {
+		for attempt := 0; attempt < 3; attempt++ {
+			accountsPrice, err := task(tonPrice)
+			if err != nil {
+				zap.Error(fmt.Errorf("label %v, attempt %v, failed to get account price: %v", label, attempt+1, err))
+				errorsCounter.WithLabelValues(label).Inc()
+				time.Sleep(time.Second * 1)
+				continue
+			}
+			return accountsPrice, nil
+		}
+		return nil, fmt.Errorf("attempts failed")
 	}
 
-	stonfiPools := getStonFiPool(meanTonPriceToUSD)
-	if len(stonfiPools) == 0 {
-		errorsCounter.WithLabelValues("stonfi").Inc()
-	}
-	for address, price := range stonfiPools {
-		if _, ok := pools[address]; !ok {
-			pools[address] = price
+	if tonstakersPrice, err := retry(tonstakers, medianTonPriceToUsd, m.getTonstakersPrice); err == nil {
+		for account, price := range tonstakersPrice {
+			pools[account] = price
 		}
 	}
-	megatonPool := getMegatonPool(meanTonPriceToUSD)
-	if len(megatonPool) == 0 {
-		errorsCounter.WithLabelValues("megaton").Inc()
-	}
-	for address, price := range megatonPool {
-		if _, ok := pools[address]; !ok {
-			pools[address] = price
+	if bemoPrice, err := retry(bemo, medianTonPriceToUsd, m.getBemoPrice); err == nil {
+		for account, price := range bemoPrice {
+			pools[account] = price
 		}
 	}
-
-	for attempt := 0; attempt < 3; attempt++ {
-		if tonstakersJetton, tonstakersPrice, err := getTonstakersPrice(references.TonstakersAccountPool); err == nil {
-			pools[tonstakersJetton] = tonstakersPrice
-			break
+	if slpTokensPrice, err := retry(slpTokens, medianTonPriceToUsd, m.getSlpTokensPrice); err == nil {
+		for account, price := range slpTokensPrice {
+			pools[account] = price
 		}
-		errorsCounter.WithLabelValues("tonstakers").Inc()
-		time.Sleep(time.Second * 3)
 	}
-
-	// All data is displayed to the ratio to TON
-	// For example: 1 Jetton = ... TON, 1 USD = ... TON
+	rates := make(map[string]float64) // Includes prices for jettons as well as for fiat currencies
 	rates["TON"] = 1
 	for currency, price := range fiatPrices {
-		if price == 0 {
-			continue
-		}
-		rates[currency] = 1 / (price * meanTonPriceToUSD)
+		rates[currency] = price
 	}
-	for token, coinsCount := range pools {
-		rates[token.ToRaw()] = coinsCount
+	for account, price := range pools {
+		rates[account.ToRaw()] = price
 	}
 
 	return rates, nil
 }
 
-func getMegatonPool(tonPrice float64) map[ton.AccountID]float64 {
-	resp, err := http.Get("https://megaton.fi/api/token/infoList")
-	if err != nil {
-		log.Errorf("failed to fetch megaton rates: %v", err)
-		return map[ton.AccountID]float64{}
+func getMedianTonPrice(marketsPrice []Market) (float64, error) {
+	var prices []float64
+	for _, market := range marketsPrice {
+		prices = append(prices, market.UsdPrice)
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 300 {
-		log.Errorf("invalid status code megaton rates: %v", resp.StatusCode)
-		return map[ton.AccountID]float64{}
+	sort.Float64s(prices)
+	length := len(prices)
+	if length%2 == 0 { // If the array length is even, return the average of the two middle elements
+		middle1 := prices[length/2-1]
+		middle2 := prices[length/2]
+		return (middle1 + middle2) / 2, nil
 	}
-	var respBody []struct {
-		Address string  `json:"address"`
-		Price   float64 `json:"price"`
-	}
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return map[ton.AccountID]float64{}
-	}
-
-	mapOfPool := make(map[ton.AccountID]float64)
-	for _, pool := range respBody {
-		account, err := tongo.ParseAddress(pool.Address)
-		if err != nil {
-			continue
-		}
-		mapOfPool[account.ID] = pool.Price / tonPrice
-	}
-
-	return mapOfPool
+	// If the array length is odd, return the middle element
+	return prices[length/2], nil
 }
 
-func getStonFiPool(tonPrice float64) map[ton.AccountID]float64 {
-	resp, err := http.Get("https://api.ston.fi/v1/assets")
+// getBemoPrice retrieves the price of the Bemo jetton from the contract
+// TonApi is used because the standard liteserver executor cannot invoke methods on the account
+func (m *Mock) getBemoPrice(tonPrice float64) (map[ton.AccountID]float64, error) {
+	url := fmt.Sprintf("https://tonapi.io/v2/blockchain/accounts/%v/methods/get_full_data", references.BemoAccount.ToRaw())
+	respBody, err := sendRequest(url, m.TonApiToken)
 	if err != nil {
-		log.Errorf("failed to fetch stonfi rates: %v", err)
-		return map[ton.AccountID]float64{}
-	}
-	defer resp.Body.Close()
-
-	var respBody struct {
-		AssetList []struct {
-			ContractAddress string  `json:"contract_address"`
-			DexUsdPrice     *string `json:"dex_usd_price"`
-		} `json:"asset_list"`
-	}
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return map[ton.AccountID]float64{}
-	}
-
-	mapOfPool := make(map[ton.AccountID]float64)
-	for _, pool := range respBody.AssetList {
-		if pool.DexUsdPrice == nil {
-			continue
-		}
-		account, err := tongo.ParseAddress(pool.ContractAddress)
-		if err != nil {
-			continue
-		}
-		if jettonPrice, err := strconv.ParseFloat(*pool.DexUsdPrice, 64); err == nil {
-			mapOfPool[account.ID] = jettonPrice / tonPrice
-		}
-	}
-
-	return mapOfPool
-}
-
-func (m *Mock) getDedustPool() (map[ton.AccountID]float64, error) {
-	resp, err := http.Get("https://api.dedust.io/v2/pools")
-	if err != nil {
-		log.Errorf("failed to fetch dedust rates: %v", err)
 		return map[ton.AccountID]float64{}, err
 	}
-	defer resp.Body.Close()
-
-	type Pool struct {
-		TotalSupply string `json:"totalSupply"`
-		Assets      []struct {
-			Address  string `json:"address"`
-			Metadata *struct {
-				Symbol   string  `json:"symbol"`
-				Decimals float64 `json:"decimals"`
-			} `json:"metadata"`
-		} `json:"assets"`
-		Reserves []string `json:"reserves"`
+	defer respBody.Close()
+	type fullData struct {
+		Success bool `json:"success"`
+		Stack   []struct {
+			Num string `json:"num"`
+		}
 	}
-
-	var respBody []Pool
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
+	var result fullData
+	if err = json.NewDecoder(respBody).Decode(&result); err != nil {
+		return map[ton.AccountID]float64{}, fmt.Errorf("[getBemoPrice] failed to decode response: %v", err)
+	}
+	if !result.Success {
+		return map[ton.AccountID]float64{}, fmt.Errorf("not success")
+	}
+	if len(result.Stack) < 2 {
+		return map[ton.AccountID]float64{}, fmt.Errorf("empty stack")
+	}
+	firstParam, err := strconv.ParseInt(result.Stack[0].Num, 0, 64)
+	if err != nil {
 		return map[ton.AccountID]float64{}, err
 	}
-
-	mapOfPool := make(map[ton.AccountID]float64)
-	for _, pool := range respBody {
-		if len(pool.Assets) != 2 || len(pool.Reserves) != 2 {
-			continue
-		}
-
-		firstAsset, secondAsset := pool.Assets[0], pool.Assets[1]
-		if firstAsset.Metadata == nil || firstAsset.Metadata.Symbol != "TON" {
-			continue
-		}
-
-		firstReserve, err := strconv.ParseFloat(pool.Reserves[0], 64)
-		if err != nil {
-			continue
-		}
-		secondReserve, err := strconv.ParseFloat(pool.Reserves[1], 64)
-		if err != nil {
-			continue
-		}
-		if firstReserve < float64(100*ton.OneTON) || secondReserve < float64(100*ton.OneTON) {
-			continue
-		}
-
-		secondReserveDecimals := float64(9)
-		if secondAsset.Metadata == nil || secondAsset.Metadata.Decimals != 0 {
-			account, _ := tongo.ParseAddress(secondAsset.Address)
-			meta, err := m.Storage.GetJettonMasterMetadata(context.Background(), account.ID)
-			if err == nil && meta.Decimals != "" {
-				decimals, err := strconv.Atoi(meta.Decimals)
-				if err == nil {
-					secondReserveDecimals = float64(decimals)
-				}
-			}
-		}
-
-		account, err := tongo.ParseAddress(secondAsset.Address)
-		if err != nil {
-			continue
-		}
-
-		// TODO: change algorithm math price for other type pool (volatile/stable)
-		price := 1 / ((secondReserve / math.Pow(10, secondReserveDecimals)) / (firstReserve / math.Pow(10, 9)))
-		mapOfPool[account.ID] = price
+	secondParam, err := strconv.ParseInt(result.Stack[1].Num, 0, 64)
+	if err != nil {
+		return map[ton.AccountID]float64{}, err
 	}
+	price := float64(secondParam) / float64(firstParam)
 
-	return mapOfPool, nil
+	return map[ton.AccountID]float64{references.BemoAccount: price}, nil
 }
 
-func getTonHuobiPrice() float64 {
-	resp, err := http.Get("https://api.huobi.pro/market/trade?symbol=tonusdt")
+// getTonstakersPrice retrieves the price and token address of an account in the Tonstakers pool
+// TonApi is used because the standard liteserver executor cannot invoke methods on the account
+func (m *Mock) getTonstakersPrice(tonPrice float64) (map[ton.AccountID]float64, error) {
+	url := fmt.Sprintf("https://tonapi.io/v2/blockchain/accounts/%v/methods/get_pool_full_data", references.TonstakersAccountPool.ToRaw())
+	respBody, err := sendRequest(url, m.TonApiToken)
 	if err != nil {
-		log.Errorf("can't load huobi price")
-		return 0
+		return map[ton.AccountID]float64{}, err
 	}
-	defer resp.Body.Close()
-
-	var respBody struct {
-		Status string `json:"status"`
-		Tick   struct {
-			Data []struct {
-				Ts     int64   `json:"ts"`
-				Amount float64 `json:"amount"`
-				Price  float64 `json:"price"`
-			} `json:"data"`
-		} `json:"tick"`
-	}
-
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return 0
-	}
-	if respBody.Status != "ok" {
-		log.Errorf("failed to get huobi price: %v", err)
-		return 0
-	}
-	if len(respBody.Tick.Data) == 0 {
-		log.Errorf("invalid price")
-		return 0
-	}
-
-	return respBody.Tick.Data[0].Price
-}
-
-func getTonOKXPrice() float64 {
-	resp, err := http.Get("https://www.okx.com/api/v5/market/ticker?instId=TON-USDT")
-	if err != nil {
-		log.Errorf("can't load okx price")
-		return 0
-	}
-	defer resp.Body.Close()
-
-	var respBody struct {
-		Code string `json:"code"`
-		Data []struct {
-			Last string `json:"last"`
-		} `json:"data"`
-	}
-
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return 0
-	}
-	if respBody.Code != "0" {
-		log.Errorf("failed to get okx price: %v", err)
-		return 0
-	}
-	if len(respBody.Data) == 0 {
-		log.Errorf("invalid price")
-		return 0
-	}
-
-	price, err := strconv.ParseFloat(respBody.Data[0].Last, 64)
-	if err != nil {
-		log.Errorf("invalid price")
-		return 0
-	}
-
-	return price
-}
-
-func getExchangerateFiatPrices() map[string]float64 {
-	resp, err := http.Get("https://api.exchangerate.host/latest?base=USD")
-	if err != nil {
-		log.Errorf("can't load exchangerate prices")
-		return map[string]float64{}
-	}
-	defer resp.Body.Close()
-
-	var respBody struct {
-		Rates map[string]float64 `json:"rates"`
-	}
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return map[string]float64{}
-	}
-
-	mapOfPrices := make(map[string]float64)
-	for currency, rate := range respBody.Rates {
-		mapOfPrices[currency] = rate
-	}
-
-	return mapOfPrices
-}
-
-func getCoinbaseFiatPrices() map[string]float64 {
-	resp, err := http.Get("https://api.coinbase.com/v2/exchange-rates?currency=USD")
-	if err != nil {
-		log.Errorf("can't load coinbase prices")
-		return map[string]float64{}
-	}
-	defer resp.Body.Close()
-
-	var respBody struct {
-		Data struct {
-			Rates map[string]string `json:"rates"`
-		} `json:"data"`
-	}
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return map[string]float64{}
-	}
-
-	mapOfPrices := make(map[string]float64)
-	for currency, rate := range respBody.Data.Rates {
-		if rateConverted, err := strconv.ParseFloat(rate, 64); err == nil {
-			mapOfPrices[currency] = rateConverted
-		}
-	}
-
-	return mapOfPrices
-}
-
-// getTonstakersPrice is used to retrieve the price and token address of an account on the Tonstakers pool.
-// We are using the TonApi, because the standard liteserver executor is incapable of invoking methods on the account
-func getTonstakersPrice(pool tongo.AccountID) (tongo.AccountID, float64, error) {
-	resp, err := http.Get(fmt.Sprintf("https://tonapi.io/v2/blockchain/accounts/%v/methods/get_pool_full_data", pool.ToRaw()))
-	if err != nil {
-		log.Errorf("can't load tonstakers price")
-		return tongo.AccountID{}, 0, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return tongo.AccountID{}, 0, fmt.Errorf("bad status code: %v", resp.StatusCode)
-	}
-	var respBody struct {
+	defer respBody.Close()
+	type poolFullData struct {
 		Success bool `json:"success"`
 		Decoded struct {
 			JettonMinter    string `json:"jetton_minter"`
@@ -382,22 +144,70 @@ func getTonstakersPrice(pool tongo.AccountID) (tongo.AccountID, float64, error) 
 			ProjectedSupply int64  `json:"projected_supply"`
 		}
 	}
-	if err = json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
-		log.Errorf("failed to decode response: %v", err)
-		return tongo.AccountID{}, 0, err
+	var result poolFullData
+	if err = json.NewDecoder(respBody).Decode(&result); err != nil {
+		return map[ton.AccountID]float64{}, fmt.Errorf("[getTonstakersPrice] failed to decode response: %v", err)
 	}
-
-	if !respBody.Success {
-		return tongo.AccountID{}, 0, fmt.Errorf("failed success")
+	if !result.Success {
+		return map[ton.AccountID]float64{}, fmt.Errorf("not success")
 	}
-	if respBody.Decoded.ProjectBalance == 0 || respBody.Decoded.ProjectedSupply == 0 {
-		return tongo.AccountID{}, 0, fmt.Errorf("empty balance")
+	if result.Decoded.ProjectBalance == 0 || result.Decoded.ProjectedSupply == 0 {
+		return map[ton.AccountID]float64{}, fmt.Errorf("empty balance")
 	}
-	accountJetton, err := tongo.ParseAddress(respBody.Decoded.JettonMinter)
+	account, err := ton.ParseAccountID(result.Decoded.JettonMinter)
 	if err != nil {
-		return tongo.AccountID{}, 0, err
+		return map[ton.AccountID]float64{}, err
 	}
-	price := float64(respBody.Decoded.ProjectBalance) / float64(respBody.Decoded.ProjectedSupply)
+	price := float64(result.Decoded.ProjectBalance) / float64(result.Decoded.ProjectedSupply)
 
-	return accountJetton.ID, price, nil
+	return map[ton.AccountID]float64{account: price}, nil
+}
+
+// getSlpTokensPrice retrieves the price of SLP jettons from the contract
+// TonApi is used because the standard liteserver executor cannot invoke methods on the account
+func (m *Mock) getSlpTokensPrice(tonPrice float64) (map[tongo.AccountID]float64, error) {
+	type vaultData struct {
+		Success bool `json:"success"`
+		Stack   []struct {
+			Type string `json:"type"`
+			Num  string `json:"num"`
+		} `json:"stack"`
+	}
+	accountsPrice := make(map[tongo.AccountID]float64)
+	for slpType, account := range references.SlpAccounts {
+		url := fmt.Sprintf("https://tonapi.io/v2/blockchain/accounts/%v/methods/get_vault_data", account.ToRaw())
+		respBody, err := sendRequest(url, m.TonApiToken)
+		if err != nil {
+			continue
+		}
+		var result vaultData
+		if err = json.NewDecoder(respBody).Decode(&result); err != nil {
+			respBody.Close()
+			return nil, err
+		}
+		respBody.Close()
+		if !result.Success {
+			return nil, fmt.Errorf("not success")
+		}
+		multiplier, err := strconv.ParseInt(result.Stack[1].Num, 0, 64)
+		if err != nil {
+			return nil, err
+		}
+		if multiplier == 0 {
+			return nil, fmt.Errorf("unknown price")
+		}
+		switch slpType {
+		case references.JUsdtSlpType:
+			usdPrice := float64(multiplier) / float64(ton.OneTON)
+			accountsPrice[references.JUsdtSlp] = usdPrice / tonPrice
+		case references.UsdtSlpType:
+			usdPrice := float64(multiplier) / float64(ton.OneTON)
+			accountsPrice[references.UsdtSlp] = usdPrice / tonPrice
+		case references.TonSlpType:
+			usdPrice := tonPrice * (float64(multiplier) / float64(ton.OneTON))
+			accountsPrice[references.TonSlp] = usdPrice / tonPrice
+		}
+	}
+
+	return accountsPrice, nil
 }

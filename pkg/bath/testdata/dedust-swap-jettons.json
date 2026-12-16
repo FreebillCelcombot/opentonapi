@@ -1,0 +1,115 @@
+{
+   "Actions": [
+     {
+       "JettonSwap": {
+         "Dex": "dedust",
+         "UserWallet": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325acb",
+         "Router": "0:e15febadc8f1dad4a0101b7edb99f2ee04b7a63b9d1946e99ac31927066da5e9",
+         "In": {
+           "Amount": 1000000000,
+           "IsTon": false,
+           "JettonMaster": "0:65aac9b5e380eae928db3c8e238d9bc0d61a9320fdc2bc7a2f6c87d6fedf9208",
+           "JettonWallet": "0:61d59e5348b1bb95899018836746456064359e3fdb5bc73510d16f45eaf89655"
+         },
+         "Out": {
+           "Amount": 532117,
+           "IsTon": false,
+           "JettonMaster": "0:729c13b6df2c07cbf0a06ab63d34af454f3d320ec1bcd8fb5c6d24d0806a17c2",
+           "JettonWallet": "0:16fcb8e482bc94b08c07be6406956819c0cf0842a11c9ac6958f99ca68e0105b"
+         }
+       },
+       "Success": true,
+       "Type": "JettonSwap",
+       "BaseTransactions": [
+         "c18eaf143061a879bdd81f4db08cf4e37ebaeeea03b350fcf33dce1fa486bb62",
+         "2e2cdf4736ba039f1e86faf195c6ac68835c030e150cbabcf96ce20514fbf7e4",
+         "0273d88a02e1d3a24cde5bfb6f5205b53af434433348de33c09d1a13dbf60820",
+         "c91194b98fa753bd99ad183873474ccc5687a5a2112be9a10ad8f8ffec637e5f",
+         "cc1c89fc5a93e8d87cf4dbaa58763b46ab4a3c666a7a63cd4518b2145f1955e6",
+         "6c642c035632e3e153d5b732b10e20ec7be6ba5952eee9ad0b41d77566e53ca7",
+         "d12fdb63b3d39cf1f8340ac882f42584c6642611c82a0ad3af213ceb26ad2d2b",
+         "b93848f0fd0ffdf36fffa82e2d251c1cee2168b8bb8157916384955f910fb902"
+       ]
+     },
+     {
+       "ContractDeploy": {
+         "Address": "0:16fcb8e482bc94b08c07be6406956819c0cf0842a11c9ac6958f99ca68e0105b",
+         "Interfaces": null
+       },
+       "Success": true,
+       "Type": "ContractDeploy",
+       "BaseTransactions": [
+         "2e2cdf4736ba039f1e86faf195c6ac68835c030e150cbabcf96ce20514fbf7e4"
+       ]
+     }
+   ],
+   "Accounts": [
+     {
+       "Account": "0:16fcb8e482bc94b08c07be6406956819c0cf0842a11c9ac6958f99ca68e0105b",
+       "Ton": 20165000,
+       "Fee": 11720000,
+       "Jettons": null
+     },
+     {
+       "Account": "0:1fe013288aa3dfd14d800e836211ab537a68b0dd45e4b791fdd1a429792282da",
+       "Ton": 1087373,
+       "Fee": 10222627,
+       "Jettons": [
+         {
+           "Address": "0:65aac9b5e380eae928db3c8e238d9bc0d61a9320fdc2bc7a2f6c87d6fedf9208",
+           "Quantity": 1000000000
+         }
+       ]
+     },
+     {
+       "Account": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325acb",
+       "Ton": -158685252,
+       "Fee": 8971252,
+       "Jettons": [
+         {
+           "Address": "0:65aac9b5e380eae928db3c8e238d9bc0d61a9320fdc2bc7a2f6c87d6fedf9208",
+           "Quantity": -1000000000
+         },
+         {
+           "Address": "0:729c13b6df2c07cbf0a06ab63d34af454f3d320ec1bcd8fb5c6d24d0806a17c2",
+           "Quantity": 532117
+         }
+       ]
+     },
+     {
+       "Account": "0:61d59e5348b1bb95899018836746456064359e3fdb5bc73510d16f45eaf89655",
+       "Ton": -66203,
+       "Fee": 19313203,
+       "Jettons": null
+     },
+     {
+       "Account": "0:81b23500361d68d03d39e2b12f3fe50a77be453f90521deb9c6bf2763e75e58f",
+       "Ton": -1253,
+       "Fee": 21630253,
+       "Jettons": null
+     },
+     {
+       "Account": "0:b52bdbbc11a7de24298c064d9617efcda18153b95522e35d57ceb79b6ce2ea93",
+       "Ton": 20172956,
+       "Fee": 10580044,
+       "Jettons": null
+     },
+     {
+       "Account": "0:b85285ecda009746e0382686838e658fb4df39cae9c730ce7095bae6515a3d34",
+       "Ton": -4058,
+       "Fee": 11490058,
+       "Jettons": [
+         {
+           "Address": "0:729c13b6df2c07cbf0a06ab63d34af454f3d320ec1bcd8fb5c6d24d0806a17c2",
+           "Quantity": -532117
+         }
+       ]
+     },
+     {
+       "Account": "0:e15febadc8f1dad4a0101b7edb99f2ee04b7a63b9d1946e99ac31927066da5e9",
+       "Ton": 1742176,
+       "Fee": 21661824,
+       "Jettons": null
+     }
+   ]
+ }

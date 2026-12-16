@@ -13,13 +13,16 @@ import (
 
 type Config struct {
 	API struct {
-		Port int `env:"PORT" envDefault:"8081"`
+		Port        int      `env:"PORT" envDefault:"8081"`
+		UnixSockets []string `env:"UNIX_SOCKETS" envSeparator:","`
 	}
 	App struct {
-		LogLevel    string              `env:"LOG_LEVEL" envDefault:"INFO"`
-		MetricsPort int                 `env:"METRICS_PORT" envDefault:"9010"`
-		Accounts    accountsList        `env:"ACCOUNTS"`
-		LiteServers []config.LiteServer `env:"LITE_SERVERS"`
+		LogLevel           string              `env:"LOG_LEVEL" envDefault:"INFO"`
+		MetricsPort        int                 `env:"METRICS_PORT" envDefault:"9010"`
+		Accounts           accountsList        `env:"ACCOUNTS"`
+		LiteServers        []config.LiteServer `env:"LITE_SERVERS"`
+		SendingLiteservers []config.LiteServer `env:"SENDING_LITE_SERVERS"`
+		IsTestnet          bool                `env:"IS_TESTNET" envDefault:"false"`
 	}
 	TonConnect struct {
 		Secret string `env:"TON_CONNECT_SECRET"`

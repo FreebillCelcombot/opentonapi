@@ -2,7 +2,7 @@
    "Actions": [
      {
        "AuctionBid": {
-         "Type": "tg",
+         "Type": "DNS.tg",
          "Amount": 7000000000000,
          "Nft": null,
          "NftAddress": "0:1dd2c293effd99bd4dbba5e2235cb5c19794e2a2f2d4d5d2116c88a7ecd5278a",
@@ -10,7 +10,11 @@
          "Auction": "0:1dd2c293effd99bd4dbba5e2235cb5c19794e2a2f2d4d5d2116c88a7ecd5278a"
        },
        "Success": true,
-       "Type": "AuctionBid"
+       "Type": "AuctionBid",
+       "BaseTransactions": [
+         "17d25b9f2dae646c63f005abcdc6e2778f7fb9511015f2eafbd3f46c33276198",
+         "9e979adabf0853c34a675d635a8ff7dae24f6c980780a7e5c4e21f4b6e29f575"
+       ]
      },
      {
        "ContractDeploy": {
@@ -18,25 +22,28 @@
          "Interfaces": null
        },
        "Success": true,
-       "Type": "ContractDeploy"
+       "Type": "ContractDeploy",
+       "BaseTransactions": [
+         "17d25b9f2dae646c63f005abcdc6e2778f7fb9511015f2eafbd3f46c33276198"
+       ]
      }
    ],
    "Accounts": [
      {
        "Account": "0:1dd2c293effd99bd4dbba5e2235cb5c19794e2a2f2d4d5d2116c88a7ecd5278a",
-       "Ton": 6999963522000,
+       "Ton": 6999950938000,
        "Fee": 12584000,
        "Jettons": null
      },
      {
        "Account": "0:80d78a35f955a14b679faa887ff4cd5bfc0f43b4a4eea2a7e6927f3701b273c2",
-       "Ton": 36478000,
+       "Ton": -2620,
        "Fee": 36480620,
        "Jettons": null
      },
      {
        "Account": "0:d8cd999fb2b1b384e6ca254c3883375e23111a8b78c015b886286c31bf11e29d",
-       "Ton": -7000000000000,
+       "Ton": -7000010094231,
        "Fee": 10094231,
        "Jettons": null
      }

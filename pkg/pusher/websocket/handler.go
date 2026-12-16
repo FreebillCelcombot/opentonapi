@@ -32,13 +32,12 @@ type JsonRPCResponse struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 }
 
-func Handler(logger *zap.Logger, txSource sources.TransactionSource, traceSource sources.TraceSource, mempool sources.MemPoolSource) func(http.ResponseWriter, *http.Request, int, bool) error {
+func Handler(logger *zap.Logger, txSource sources.TransactionSource, traceSource sources.TraceSource, mempool sources.MemPoolSource, blockSource sources.BlockHeadersSource) func(http.ResponseWriter, *http.Request, int, bool) error {
 	return func(w http.ResponseWriter, r *http.Request, connectionType int, allowTokenInQuery bool) error {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			logger.Error("failed to upgrade HTTP connection to websocket protocol",
-				zap.Error(err),
-				zap.String("remoteAddr", conn.RemoteAddr().String()))
+				zap.Error(err))
 			return err
 		}
 		ctx, cancel := context.WithCancel(r.Context())
@@ -47,7 +46,7 @@ func Handler(logger *zap.Logger, txSource sources.TransactionSource, traceSource
 		metrics.OpenWebsocketConnection(utils.TokenNameFromContext(r.Context()))
 		defer metrics.CloseWebsocketConnection(utils.TokenNameFromContext(r.Context()))
 
-		session := newSession(logger, txSource, traceSource, mempool, conn)
+		session := newSession(logger, txSource, traceSource, mempool, blockSource, conn)
 		requestCh := session.Run(ctx)
 		for {
 			_, msg, err := conn.ReadMessage()

@@ -6,6 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 	"github.com/tonkeeper/opentonapi/pkg/addressbook"
+	"github.com/tonkeeper/opentonapi/pkg/core"
 	imgGenerator "github.com/tonkeeper/opentonapi/pkg/image"
 	"github.com/tonkeeper/opentonapi/pkg/references"
 	"github.com/tonkeeper/tongo/tep64"
@@ -14,39 +15,27 @@ import (
 
 const UnknownJettonName = "UKWN"
 
-type VerificationType string
-
-const (
-	VerificationWhitelist VerificationType = "whitelist"
-	VerificationBlacklist VerificationType = "blacklist"
-	VerificationNone      VerificationType = "none"
-)
-
 // NormalizedMetadata is a special version of jetton metadata ready to be shown to the users.
 // It contains a mix of information from two sources:
 // 1. a jetton master metadata taken from the blockchain (onchain/offchain)
 // 2. a jetton description taken from the community git https://github.com/tonkeeper/ton-assets.
 // It additionally rewrites some fields if necessary.
 type NormalizedMetadata struct {
-	Name         string
-	Description  string
-	Image        string
-	Symbol       string
-	Decimals     int
-	Verification VerificationType
-	Social       []string
-	Websites     []string
+	Name                string
+	Description         string
+	Image               string
+	Symbol              string
+	Decimals            int
+	Verification        core.TrustType
+	Social              []string
+	Websites            []string
+	CustomPayloadApiUri string
 }
 
-func NormalizeMetadata(meta tep64.Metadata, info *addressbook.KnownJetton, isBlacklisted bool) NormalizedMetadata {
+func NormalizeMetadata(meta tep64.Metadata, info *addressbook.KnownJetton, trust core.TrustType) NormalizedMetadata {
 	symbol := meta.Symbol
 	if symbol == "" {
 		symbol = UnknownJettonName
-	}
-	verification := VerificationNone
-	if isBlacklisted {
-		verification = VerificationBlacklist
-		symbol = "SCAM"
 	}
 	name := meta.Name
 	if name == "" {
@@ -66,20 +55,21 @@ func NormalizeMetadata(meta tep64.Metadata, info *addressbook.KnownJetton, isBla
 		symbol = rewriteIfNotEmpty(symbol, info.Symbol)
 		social = info.Social
 		websites = info.Websites
-		verification = VerificationWhitelist
+		trust = core.TrustWhitelist
 	}
 
 	image = imgGenerator.DefaultGenerator.GenerateImageUrl(image, 200, 200)
 
 	return NormalizedMetadata{
-		Name:         name,
-		Description:  description,
-		Image:        image,
-		Symbol:       symbol,
-		Decimals:     convertJettonDecimals(meta.Decimals),
-		Verification: verification,
-		Social:       social,
-		Websites:     websites,
+		Name:                name,
+		Description:         description,
+		Image:               image,
+		Symbol:              symbol,
+		Decimals:            convertJettonDecimals(meta.Decimals),
+		Verification:        trust,
+		Social:              social,
+		Websites:            websites,
+		CustomPayloadApiUri: meta.CustomPayloadAPIURL,
 	}
 }
 

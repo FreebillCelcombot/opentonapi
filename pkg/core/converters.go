@@ -10,12 +10,21 @@ import (
 	"github.com/tonkeeper/tongo/abi"
 	"github.com/tonkeeper/tongo/boc"
 	"github.com/tonkeeper/tongo/tlb"
+	"github.com/tonkeeper/tongo/ton"
 
 	"github.com/tonkeeper/opentonapi/internal/g"
 )
 
 func ConvertToBlockHeader(id tongo.BlockIDExt, block *tlb.Block) (*BlockHeader, error) {
 	info := block.Info
+	inMsgLen, err := block.Extra.InMsgDescrLength()
+	if err != nil {
+		return nil, err
+	}
+	outMsgLen, err := block.Extra.OutMsgDescrLength()
+	if err != nil {
+		return nil, err
+	}
 	header := &BlockHeader{
 		BlockIDExt:             id,
 		StartLt:                int64(info.StartLt),
@@ -34,11 +43,12 @@ func ConvertToBlockHeader(id tongo.BlockIDExt, block *tlb.Block) (*BlockHeader, 
 		AfterSplit:             info.AfterSplit,
 		BeforeSplit:            info.BeforeSplit,
 		IsKeyBlock:             info.KeyBlock,
+		TxQuantity:             block.TransactionsQuantity(),
 		BlockExtra: BlockExtra{
 			RandSeed:          tongo.Bits256(block.Extra.RandSeed),
 			CreatedBy:         tongo.Bits256(block.Extra.CreatedBy),
-			InMsgDescrLength:  len(block.Extra.InMsgDescr.Keys()),
-			OutMsgDescrLength: len(block.Extra.OutMsgDescr.Keys()),
+			InMsgDescrLength:  inMsgLen,
+			OutMsgDescrLength: outMsgLen,
 		},
 		ValueFlow: ValueFlow{
 			FromPrevBlk:   ConvertToCurrencyCollection(block.ValueFlow.FromPrevBlk),
@@ -126,6 +136,7 @@ func convertStoragePhase(phase tlb.TrStoragePhase) *TxStoragePhase {
 func convertActionPhase(phase tlb.TrActionPhase) *TxActionPhase {
 	return &TxActionPhase{
 		Success:        phase.Success,
+		ResultCode:     phase.ResultCode,
 		TotalActions:   phase.TotActions,
 		SkippedActions: phase.SkippedActions,
 		FwdFees:        uint64(phase.TotalFwdFees.Value),
@@ -153,10 +164,7 @@ func maybeRefInvoke[Result any, T any](fn func(t T) *Result, maybe tlb.Maybe[tlb
 }
 
 func ConvertTransaction(workchain int32, tx tongo.Transaction) (*Transaction, error) {
-	var (
-		aggregatedFee, storageFee int64
-		inMsg                     *Message
-	)
+	var inMsg *Message
 	if tx.Msgs.InMsg.Exists {
 		msg, err := ConvertMessage(tx.Msgs.InMsg.Value.Value, tx.Lt)
 		if err != nil {
@@ -171,7 +179,6 @@ func ConvertTransaction(workchain int32, tx tongo.Transaction) (*Transaction, er
 			return nil, err
 		}
 		outMessage = append(outMessage, m)
-		aggregatedFee += m.FwdFee
 	}
 	var computePhase *TxComputePhase
 	var storagePhase *TxStoragePhase
@@ -222,17 +229,25 @@ func ConvertTransaction(workchain int32, tx tongo.Transaction) (*Transaction, er
 		creditPhase = maybeInvoke(convertCreditPhase, tx.CreditPh)
 		actionPhase = maybeRefInvoke(convertActionPhase, tx.Action)
 	}
-	aggregatedFee += int64(tx.TotalFees.Grams)
+	aggregatedFee := int64(tx.TotalFees.Grams)
+	if actionPhase != nil {
+		aggregatedFee += int64(actionPhase.FwdFees)
+		aggregatedFee -= int64(actionPhase.TotalFees)
+	}
+	var storageFee int64
 	if storagePhase != nil {
 		storageFee = int64(storagePhase.StorageFeesCollected)
 	}
-
+	sBoc, err := tx.SourceBoc()
+	if err != nil {
+		return nil, err
+	}
 	return &Transaction{
 		BlockID: tx.BlockID.BlockID,
 		TransactionID: TransactionID{
 			Hash:    tongo.Bits256(tx.Hash()),
 			Lt:      tx.Lt,
-			Account: *tongo.NewAccountId(workchain, tx.AccountAddr),
+			Account: *ton.NewAccountID(workchain, tx.AccountAddr),
 		},
 		StateHashUpdate: tx.StateUpdate,
 		Type:            TransactionType(desc.SumType),
@@ -253,6 +268,7 @@ func ConvertTransaction(workchain int32, tx tongo.Transaction) (*Transaction, er
 		CreditPhase:     creditPhase,
 		ActionPhase:     actionPhase,
 		BouncePhase:     bouncePhase,
+		Raw:             sBoc,
 	}, nil
 }
 
@@ -269,31 +285,27 @@ func ConvertMessage(message tlb.Message, txLT uint64) (Message, error) {
 			return Message{}, err
 		}
 	}
-	cell := boc.Cell(message.Body.Value)
-	var decodedBody *DecodedMessageBody
-	if op, value, err := abi.MessageDecoder(&cell); err == nil {
-		decodedBody = &DecodedMessageBody{
-			Operation: op,
-			Value:     value,
-		}
-	}
-	cell.ResetCounters()
-	var opCode *uint32
-	if code, err := cell.PickUint(32); err == nil {
-		opCode = g.Pointer(uint32(code))
-	}
 	body, err := convertBodyCell(message.Body.Value)
 	if err != nil {
 		return Message{}, err
 	}
+	cell := boc.Cell(message.Body.Value)
 	switch message.Info.SumType {
 	case "IntMsgInfo":
+		var decodedBody *DecodedMessageBody
+		tag, op, value, err := abi.InternalMessageDecoder(&cell, nil)
+		if err == nil && op != nil {
+			decodedBody = &DecodedMessageBody{
+				Operation: *op,
+				Value:     value,
+			}
+		}
 		info := message.Info.IntMsgInfo
-		source, err := tongo.AccountIDFromTlb(info.Src)
+		source, err := ton.AccountIDFromTlb(info.Src)
 		if err != nil {
 			return Message{}, err
 		}
-		dest, err := tongo.AccountIDFromTlb(info.Dest)
+		dest, err := ton.AccountIDFromTlb(info.Dest)
 		if err != nil {
 			return Message{}, err
 		}
@@ -303,6 +315,7 @@ func ConvertMessage(message tlb.Message, txLT uint64) (Message, error) {
 				Source:      source,
 				Destination: dest,
 			},
+			MsgType:     IntMsg,
 			IhrDisabled: info.IhrDisabled,
 			Bounce:      info.Bounce,
 			Bounced:     info.Bounced,
@@ -312,31 +325,50 @@ func ConvertMessage(message tlb.Message, txLT uint64) (Message, error) {
 			ImportFee:   0,
 			Init:        init,
 			Body:        body,
-			OpCode:      opCode,
+			OpCode:      tag,
 			DecodedBody: decodedBody,
 			CreatedAt:   info.CreatedAt,
 		}, nil
 	case "ExtInMsgInfo":
+		var decodedBody *DecodedMessageBody
 		info := message.Info.ExtInMsgInfo
-		dest, err := tongo.AccountIDFromTlb(info.Dest)
+		tag, op, value, err := abi.ExtInMessageDecoder(&cell, nil)
+		if err == nil && op != nil {
+			decodedBody = &DecodedMessageBody{
+				Operation: *op,
+				Value:     value,
+			}
+		}
+		dest, err := ton.AccountIDFromTlb(info.Dest)
 		if err != nil {
 			return Message{}, err
 		}
+		importFee := big.Int(info.ImportFee)
 		return Message{
 			MessageID: MessageID{
 				CreatedLt:   txLT,
 				Destination: dest,
 			},
+			Hash:         ton.Bits256(message.Hash()),
+			MsgType:      ExtInMsg,
 			SourceExtern: externalAddressFromTlb(info.Src),
-			ImportFee:    int64(info.ImportFee),
+			ImportFee:    importFee.Int64(),
 			Body:         body,
-			OpCode:       opCode,
+			OpCode:       tag,
 			DecodedBody:  decodedBody,
 			Init:         init,
 		}, nil
 	case "ExtOutMsgInfo":
+		var decodedBody *DecodedMessageBody
 		info := message.Info.ExtOutMsgInfo
-		source, err := tongo.AccountIDFromTlb(info.Src)
+		tag, op, value, err := abi.ExtOutMessageDecoder(&cell, nil, info.Dest)
+		if err == nil && op != nil {
+			decodedBody = &DecodedMessageBody{
+				Operation: *op,
+				Value:     value,
+			}
+		}
+		source, err := ton.AccountIDFromTlb(info.Src)
 		if err != nil {
 			return Message{}, err
 		}
@@ -345,11 +377,12 @@ func ConvertMessage(message tlb.Message, txLT uint64) (Message, error) {
 				CreatedLt: info.CreatedLt,
 				Source:    source,
 			},
+			MsgType:           ExtOutMsg,
 			DestinationExtern: externalAddressFromTlb(info.Dest),
 			Body:              body,
 			DecodedBody:       decodedBody,
 			CreatedAt:         info.CreatedAt,
-			OpCode:            opCode,
+			OpCode:            tag,
 			Init:              []byte{},
 		}, nil
 	}
@@ -375,14 +408,25 @@ func convertBodyCell(a tlb.Any) ([]byte, error) {
 	return c.ToBoc()
 }
 
-func ConvertToAccount(accountId tongo.AccountID, acc tlb.Account) (*Account, error) {
+func ConvertToAccount(accountId tongo.AccountID, shardAccount tlb.ShardAccount) (*Account, error) {
 	res := &Account{
 		AccountAddress: accountId,
 		Code:           []byte{},
 	}
+	acc := shardAccount.Account
 	if acc.SumType == "AccountNone" {
 		res.Status = tlb.AccountNone
 		return res, nil
+	}
+	libs := acc.Account.Storage.State.AccountActive.StateInit.Library.Items()
+	if len(libs) > 0 {
+		res.Libraries = make(map[tongo.Bits256]*SimpleLib, len(libs))
+		for _, lib := range libs {
+			res.Libraries[tongo.Bits256(lib.Key)] = &SimpleLib{
+				Public: lib.Value.Public,
+				Root:   &lib.Value.Root,
+			}
+		}
 	}
 	balance := acc.Account.Storage.Balance
 	res.TonBalance = int64(balance.Grams)
@@ -395,7 +439,8 @@ func ConvertToAccount(accountId tongo.AccountID, acc tlb.Account) (*Account, err
 		}
 		res.ExtraBalances = otherBalances
 	}
-	res.LastTransactionLt = acc.Account.Storage.LastTransLt
+	res.LastTransactionLt = shardAccount.LastTransLt
+	res.LastTransactionHash = tongo.Bits256(shardAccount.LastTransHash)
 	if acc.Account.Storage.State.SumType == "AccountUninit" {
 		res.Status = tlb.AccountUninit
 		return res, nil

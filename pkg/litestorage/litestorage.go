@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"sort"
 	"sync"
 	"time"
 
@@ -17,7 +18,6 @@ import (
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
 	"github.com/tonkeeper/tongo/boc"
-	"github.com/tonkeeper/tongo/config"
 	"github.com/tonkeeper/tongo/liteapi"
 	"github.com/tonkeeper/tongo/tep64"
 	"github.com/tonkeeper/tongo/tlb"
@@ -28,25 +28,6 @@ import (
 	"github.com/tonkeeper/opentonapi/pkg/cache"
 	"github.com/tonkeeper/opentonapi/pkg/core"
 )
-
-// allowedConfigKeys is a list of blockchain config keys
-// we keep in config to optimize the performance of tvm and tvemulator.
-var allowedConfigKeys = []uint32{
-	0, 1, 2, 3, 4, 5,
-	8,
-	9, 10,
-	12,
-	15,
-	17,
-	18,
-	20,
-	21,
-	24,
-	25,
-	32, // 32 + 34 together take up to 98% of the config size
-	34,
-	79, 80, 81, 82, // required by token bridge https://github.com/ton-blockchain/token-bridge-func/blob/3346a901e3e8e1a1e020fac564c845db3220c238/src/func/jetton-bridge/jetton-wallet.fc#L233
-}
 
 var storageTimeHistogramVec = promauto.NewHistogramVec(
 	prometheus.HistogramOpts{
@@ -88,6 +69,7 @@ type LiteStorage struct {
 	// trackingAccounts is a list of accounts we track. Defined with ACCOUNTS env variable.
 	trackingAccounts  map[tongo.AccountID]struct{}
 	pubKeyByAccountID *xsync.MapOf[tongo.AccountID, ed25519.PublicKey]
+	configCache       cache.Cache[int, ton.BlockchainConfig]
 
 	stopCh chan struct{}
 	// mu protects trimmedConfigBase64.
@@ -101,7 +83,6 @@ type LiteStorage struct {
 type Options struct {
 	preloadAccounts []tongo.AccountID
 	preloadBlocks   []tongo.BlockID
-	servers         []config.LiteServer
 	tfPools         []tongo.AccountID
 	jettons         []tongo.AccountID
 	executor        abi.Executor
@@ -127,12 +108,6 @@ func WithKnownJettons(a []tongo.AccountID) Option {
 	}
 }
 
-func WithLiteServers(servers []config.LiteServer) Option {
-	return func(o *Options) {
-		o.servers = servers
-	}
-}
-
 func WithTFPools(pools []tongo.AccountID) Option {
 	return func(o *Options) {
 		o.tfPools = pools
@@ -148,30 +123,19 @@ func WithBlockChannel(ch <-chan indexer.IDandBlock) Option {
 
 type Option func(o *Options)
 
-func NewLiteStorage(log *zap.Logger, opts ...Option) (*LiteStorage, error) {
+func NewLiteStorage(log *zap.Logger, cli *liteapi.Client, opts ...Option) (*LiteStorage, error) {
 	o := &Options{}
 	for i := range opts {
 		opts[i](o)
 	}
-	var err error
-	var client *liteapi.Client
-	if len(o.servers) == 0 {
-		log.Warn("USING PUBLIC CONFIG for NewLiteStorage! BE CAREFUL!")
-		client, err = liteapi.NewClientWithDefaultMainnet()
-	} else {
-		client, err = liteapi.NewClient(liteapi.WithLiteServers(o.servers))
-	}
-	if err != nil {
-		return nil, err
-	}
 	if o.executor == nil {
-		o.executor = client
+		o.executor = cli
 	}
 	storage := &LiteStorage{
 		logger: log,
 		// TODO: introduce an env variable to configure this number
 		maxGoroutines: 5,
-		client:        client,
+		client:        cli,
 		executor:      o.executor,
 		stopCh:        make(chan struct{}),
 		// read-only data
@@ -186,6 +150,7 @@ func NewLiteStorage(log *zap.Logger, opts ...Option) (*LiteStorage, error) {
 		accountInterfacesCache:  xsync.NewTypedMapOf[tongo.AccountID, []abi.ContractInterface](hashAccountID),
 		pubKeyByAccountID:       xsync.NewTypedMapOf[tongo.AccountID, ed25519.PublicKey](hashAccountID),
 		tvmLibraryCache:         cache.NewLRUCache[string, boc.Cell](10000, "tvm_libraries"),
+		configCache:             cache.NewLRUCache[int, ton.BlockchainConfig](4, "config"),
 	}
 	storage.knownAccounts["tf_pools"] = o.tfPools
 	storage.knownAccounts["jettons"] = o.jettons
@@ -224,36 +189,13 @@ func (s *LiteStorage) Shutdown() {
 	s.stopCh <- struct{}{}
 }
 
-func (s *LiteStorage) runBlockchainConfigUpdate(updateInterval time.Duration) {
-	go func() {
-		for {
-			select {
-			case <-s.stopCh:
-				return
-			// TODO: find better way to update config.
-			// For example, we can update a config once a new key block is added to the blockchain.
-			case <-time.After(updateInterval):
-				params, err := s.client.GetConfigAll(context.TODO(), 0)
-				if err != nil {
-					s.logger.Error("failed to get blockchain config", zap.Error(err))
-					continue
-				}
-				if _, err := s.updateBlockchainConfig(params); err != nil {
-					s.logger.Error("failed to get blockchain config", zap.Error(err))
-					continue
-				}
-			}
-		}
-	}()
-}
-
 func (s *LiteStorage) run(ch <-chan indexer.IDandBlock) {
 	if ch == nil {
 		return
 	}
 	for block := range ch {
 		for _, tx := range block.Block.AllTransactions() {
-			accountID := *tongo.NewAccountId(block.ID.Workchain, tx.AccountAddr)
+			accountID := *ton.NewAccountID(block.ID.Workchain, tx.AccountAddr)
 			if _, ok := s.trackingAccounts[accountID]; ok {
 				hash := tongo.Bits256(tx.Hash())
 				transaction, err := core.ConvertTransaction(accountID.Workchain, tongo.Transaction{Transaction: *tx, BlockID: block.ID})
@@ -278,10 +220,12 @@ func (s *LiteStorage) GetContract(ctx context.Context, id tongo.AccountID) (*cor
 		return nil, err
 	}
 	return &core.Contract{
-		Status:    account.Status,
-		Code:      account.Code,
-		Data:      account.Data,
-		Libraries: account.Libraries,
+		Balance:           account.TonBalance,
+		Status:            account.Status,
+		Code:              account.Code,
+		Data:              account.Data,
+		Libraries:         account.Libraries,
+		LastTransactionLt: account.LastTransactionLt,
 	}, nil
 }
 
@@ -291,13 +235,13 @@ func (s *LiteStorage) GetRawAccount(ctx context.Context, address tongo.AccountID
 		storageTimeHistogramVec.WithLabelValues("get_raw_account").Observe(v)
 	}))
 	defer timer.ObserveDuration()
-	var account tlb.Account
+	var account tlb.ShardAccount
 	err := retry.Do(func() error {
 		state, err := s.client.GetAccountState(ctx, address)
 		if err != nil {
 			return err
 		}
-		account = state.Account
+		account = state
 		return nil
 	}, retry.Attempts(10), retry.Delay(10*time.Millisecond))
 
@@ -315,13 +259,13 @@ func (s *LiteStorage) GetRawAccounts(ctx context.Context, ids []tongo.AccountID)
 	defer timer.ObserveDuration()
 	var accounts []*core.Account
 	for _, address := range ids {
-		var account tlb.Account
+		var account tlb.ShardAccount
 		err := retry.Do(func() error {
 			state, err := s.client.GetAccountState(ctx, address)
 			if err != nil {
 				return err
 			}
-			account = state.Account
+			account = state
 			return nil
 		}, retry.Attempts(10), retry.Delay(10*time.Millisecond))
 		if err != nil {
@@ -338,7 +282,7 @@ func (s *LiteStorage) GetRawAccounts(ctx context.Context, ids []tongo.AccountID)
 
 func (s *LiteStorage) preloadAccount(a tongo.AccountID) error {
 	ctx := context.Background()
-	accountTxs, err := s.client.GetLastTransactions(ctx, a, 1000)
+	accountTxs, err := s.client.GetLastTransactions(ctx, a, 2000)
 	if err != nil {
 		return err
 	}
@@ -424,6 +368,9 @@ func (s *LiteStorage) GetBlockShards(ctx context.Context, id tongo.BlockID) ([]t
 	for i, s := range shards {
 		res[i] = s.BlockID
 	}
+	sort.Slice(shards, func(i, j int) bool {
+		return shards[i].Shard < shards[j].Shard
+	})
 	return res, nil
 }
 
@@ -521,12 +468,12 @@ func (s *LiteStorage) RunSmcMethodByID(ctx context.Context, id tongo.AccountID, 
 	return s.client.RunSmcMethodByID(ctx, id, method, stack)
 }
 
-func (s *LiteStorage) GetAccountTransactions(ctx context.Context, id tongo.AccountID, limit int, beforeLt, afterLt uint64) ([]*core.Transaction, error) {
+func (s *LiteStorage) GetAccountTransactions(ctx context.Context, id tongo.AccountID, limit int, beforeLt, afterLt uint64, descendingOrder bool) ([]*core.Transaction, error) {
 	timer := prometheus.NewTimer(prometheus.ObserverFunc(func(v float64) {
 		storageTimeHistogramVec.WithLabelValues("get_account_transactions").Observe(v)
 	}))
 	defer timer.ObserveDuration()
-	txs, err := s.client.GetLastTransactions(ctx, id, limit) //todo: custom with beforeLt and afterLt
+	txs, err := s.client.GetLastTransactions(ctx, id, limit) //todo: custom with beforeLt, afterLt and descendingOrder
 	if err != nil {
 		return nil, err
 	}
@@ -588,39 +535,22 @@ func (s *LiteStorage) GetDnsExpiring(ctx context.Context, id tongo.AccountID, pe
 	return nil, nil
 }
 
-// TrimmedConfigBase64 returns the current trimmed blockchain config in a base64 format.
-func (c *LiteStorage) TrimmedConfigBase64() (string, error) {
-	conf := c.blockchainConfig()
-	if len(conf) > 0 {
-		return conf, nil
-	}
-	// we haven't updated the config yet, so let's do it now.
-	// this can happen at start up.
-	params, err := c.client.GetConfigAll(context.TODO(), 0)
-	if err != nil {
-		return "", err
-	}
-	return c.updateBlockchainConfig(params)
+func (c *LiteStorage) GetInscriptionBalancesByAccount(ctx context.Context, a ton.AccountID) ([]core.InscriptionBalance, error) {
+	return nil, fmt.Errorf("not implemented") //and cannot be without full blockckchain index
 }
 
-func (c *LiteStorage) blockchainConfig() string {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.trimmedConfigBase64
+func (c *LiteStorage) GetInscriptionsHistoryByAccount(ctx context.Context, a ton.AccountID, ticker *string, beforeLt int64, limit int) ([]core.InscriptionMessage, error) {
+	return nil, fmt.Errorf("not implemented") //and cannot be without full blockckchain index
 }
 
-func (c *LiteStorage) updateBlockchainConfig(params tlb.ConfigParams) (string, error) {
-	params = params.CloneKeepingSubsetOfKeys(allowedConfigKeys)
-	cell := boc.NewCell()
-	if err := tlb.Marshal(cell, params.Config); err != nil {
-		return "", err
-	}
-	configBase64, err := cell.ToBocBase64()
-	if err != nil {
-		return "", err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.trimmedConfigBase64 = configBase64
-	return configBase64, nil
+func (s *LiteStorage) GetReducedBlocks(ctx context.Context, from, to int64) ([]core.ReducedBlock, error) {
+	return nil, fmt.Errorf("not implemented")
+}
+
+func (s *LiteStorage) GetAccountMultisigs(ctx context.Context, accountID ton.AccountID) ([]core.Multisig, error) {
+	return nil, fmt.Errorf("not implemented")
+}
+
+func (s *LiteStorage) GetMultisigByID(ctx context.Context, accountID ton.AccountID) (*core.Multisig, error) {
+	return nil, fmt.Errorf("not implemented")
 }

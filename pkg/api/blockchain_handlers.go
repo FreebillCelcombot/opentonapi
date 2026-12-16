@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"golang.org/x/exp/maps"
+
 	"github.com/tonkeeper/tongo/contract/elector"
 	"github.com/tonkeeper/tongo/tvm"
 
@@ -18,6 +20,40 @@ import (
 	"github.com/tonkeeper/tongo/tlb"
 	"github.com/tonkeeper/tongo/ton"
 )
+
+func (h *Handler) Status(ctx context.Context) (*oas.ServiceStatus, error) {
+	latency, seqno, err := h.storage.GetLatencyAndLastMasterchainSeqno(ctx)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
+	var restOnline = true
+	if err != nil {
+		restOnline = false
+	}
+	return &oas.ServiceStatus{
+		IndexingLatency:           int(latency),
+		RestOnline:                restOnline,
+		LastKnownMasterchainSeqno: int32(seqno),
+	}, nil
+}
+
+func (h *Handler) GetReducedBlockchainBlocks(ctx context.Context, params oas.GetReducedBlockchainBlocksParams) (*oas.ReducedBlocks, error) {
+	if params.From > params.To {
+		return nil, toError(http.StatusBadRequest, fmt.Errorf("from must be less (or equal) than to"))
+	}
+	if params.To-params.From > 600 {
+		return nil, toError(http.StatusBadRequest, fmt.Errorf("max diapason is 10 minutes"))
+	}
+	blocks, err := h.storage.GetReducedBlocks(ctx, params.From, params.To)
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	var converted []oas.ReducedBlock
+	for _, block := range blocks {
+		converted = append(converted, convertReducedBlock(block))
+	}
+	return &oas.ReducedBlocks{Blocks: converted}, nil
+}
 
 func (h *Handler) GetBlockchainBlock(ctx context.Context, params oas.GetBlockchainBlockParams) (*oas.BlockchainBlock, error) {
 	blockID, err := ton.ParseBlockID(params.BlockID)
@@ -37,18 +73,129 @@ func (h *Handler) GetBlockchainBlock(ctx context.Context, params oas.GetBlockcha
 
 func (h *Handler) GetBlockchainMasterchainShards(ctx context.Context, params oas.GetBlockchainMasterchainShardsParams) (r *oas.BlockchainBlockShards, _ error) {
 	shards, err := h.storage.GetBlockShards(ctx, ton.BlockID{Shard: 0x8000000000000000, Seqno: uint32(params.MasterchainSeqno), Workchain: -1})
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
+
 	res := oas.BlockchainBlockShards{
 		Shards: make([]oas.BlockchainBlockShardsShardsItem, len(shards)),
 	}
 	for i, shard := range shards {
+		block, err := h.storage.GetBlockHeader(ctx, shard)
+		if err != nil {
+			return nil, toError(http.StatusInternalServerError, err)
+		}
 		res.Shards[i] = oas.BlockchainBlockShardsShardsItem{
 			LastKnownBlockID: shard.String(),
+			LastKnownBlock:   convertBlockHeader(*block),
 		}
 	}
 	return &res, nil
+}
+
+func (h *Handler) blocksDiff(ctx context.Context, masterchainSeqno int32) ([]ton.BlockID, error) {
+	shards, err := h.storage.GetBlockShards(ctx, ton.BlockID{Shard: 0x8000000000000000, Seqno: uint32(masterchainSeqno), Workchain: -1})
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	prevShards, err := h.storage.GetBlockShards(ctx, ton.BlockID{Shard: 0x8000000000000000, Seqno: uint32(masterchainSeqno) - 1, Workchain: -1})
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	blocks := []ton.BlockID{{Shard: 0x8000000000000000, Seqno: uint32(masterchainSeqno), Workchain: -1}}
+
+	for _, s := range shards {
+		missedBlocks, err := findMissedBlocks(ctx, h.storage, s, prevShards)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, missedBlocks...)
+	}
+
+	return blocks, nil
+}
+
+func findMissedBlocks(ctx context.Context, s storage, id ton.BlockID, prev []ton.BlockID) ([]ton.BlockID, error) {
+	for _, p := range prev {
+		if id.Shard == p.Shard && id.Workchain == p.Workchain {
+			blocks := make([]ton.BlockID, 0, int(id.Seqno-p.Seqno))
+			for i := p.Seqno + 1; i <= id.Seqno; i++ {
+				blocks = append(blocks, ton.BlockID{Workchain: p.Workchain, Shard: p.Shard, Seqno: i})
+			}
+			return blocks, nil
+		}
+	}
+	blocks := []ton.BlockID{id}
+	header, err := s.GetBlockHeader(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range header.PrevBlocks {
+		missed, err := findMissedBlocks(ctx, s, p.BlockID, prev)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, missed...)
+	}
+	uniq := make(map[ton.BlockID]struct{}, len(blocks))
+	for i := range blocks {
+		uniq[blocks[i]] = struct{}{}
+	}
+	if len(blocks) == len(uniq) {
+		return blocks, nil
+	}
+	return maps.Keys(uniq), nil
+}
+
+func (h *Handler) GetBlockchainMasterchainBlocks(ctx context.Context, params oas.GetBlockchainMasterchainBlocksParams) (*oas.BlockchainBlocks, error) {
+	blockIDs, err := h.blocksDiff(ctx, params.MasterchainSeqno)
+	if err != nil {
+		return nil, err
+	}
+	result := oas.BlockchainBlocks{
+		Blocks: make([]oas.BlockchainBlock, len(blockIDs)),
+	}
+	for i, id := range blockIDs {
+		block, err := h.storage.GetBlockHeader(ctx, id)
+		if errors.Is(err, core.ErrEntityNotFound) {
+			return nil, toError(http.StatusNotFound, err)
+		}
+		if err != nil {
+			return nil, toError(http.StatusInternalServerError, err)
+		}
+		result.Blocks[i] = convertBlockHeader(*block)
+	}
+	return &result, nil
+}
+
+func (h *Handler) GetBlockchainMasterchainTransactions(ctx context.Context, params oas.GetBlockchainMasterchainTransactionsParams) (*oas.Transactions, error) {
+	blockIDs, err := h.blocksDiff(ctx, params.MasterchainSeqno)
+	if err != nil {
+		return nil, err
+	}
+	var result oas.Transactions
+	for _, id := range blockIDs {
+		txs, err := h.storage.GetBlockTransactions(ctx, id)
+		if errors.Is(err, core.ErrEntityNotFound) {
+			return nil, toError(http.StatusNotFound, err)
+		}
+		if err != nil {
+			return nil, toError(http.StatusInternalServerError, err)
+		}
+		for _, tx := range txs {
+			result.Transactions = append(result.Transactions, convertTransaction(*tx, nil, h.addressBook))
+		}
+	}
+	return &result, nil
 }
 
 func (h *Handler) GetBlockchainBlockTransactions(ctx context.Context, params oas.GetBlockchainBlockTransactionsParams) (*oas.Transactions, error) {
@@ -57,6 +204,9 @@ func (h *Handler) GetBlockchainBlockTransactions(ctx context.Context, params oas
 		return nil, toError(http.StatusBadRequest, err)
 	}
 	transactions, err := h.storage.GetBlockTransactions(ctx, blockID)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -64,7 +214,7 @@ func (h *Handler) GetBlockchainBlockTransactions(ctx context.Context, params oas
 		Transactions: make([]oas.Transaction, 0, len(transactions)),
 	}
 	for _, tx := range transactions {
-		res.Transactions = append(res.Transactions, convertTransaction(*tx, h.addressBook))
+		res.Transactions = append(res.Transactions, convertTransaction(*tx, nil, h.addressBook))
 	}
 	return &res, nil
 }
@@ -76,7 +226,8 @@ func (h *Handler) GetBlockchainTransaction(ctx context.Context, params oas.GetBl
 	}
 	txs, err := h.storage.GetTransaction(ctx, hash)
 	if errors.Is(err, core.ErrEntityNotFound) {
-		txHash, err := h.storage.SearchTransactionByMessageHash(ctx, hash)
+		var txHash *tongo.Bits256
+		txHash, err = h.storage.SearchTransactionByMessageHash(ctx, hash)
 		if errors.Is(err, core.ErrEntityNotFound) {
 			return nil, toError(http.StatusNotFound, err)
 		}
@@ -91,7 +242,7 @@ func (h *Handler) GetBlockchainTransaction(ctx context.Context, params oas.GetBl
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	transaction := convertTransaction(*txs, h.addressBook)
+	transaction := convertTransaction(*txs, nil, h.addressBook)
 	return &transaction, nil
 }
 
@@ -105,12 +256,14 @@ func (h *Handler) GetBlockchainTransactionByMessageHash(ctx context.Context, par
 		return nil, toError(http.StatusNotFound, fmt.Errorf("transaction not found"))
 	} else if errors.Is(err, core.ErrTooManyEntities) {
 		return nil, toError(http.StatusNotFound, fmt.Errorf("more than one transaction with messages hash"))
+	} else if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
 	}
 	txs, err := h.storage.GetTransaction(ctx, *txHash)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	transaction := convertTransaction(*txs, h.addressBook)
+	transaction := convertTransaction(*txs, nil, h.addressBook)
 	return &transaction, nil
 }
 
@@ -123,12 +276,16 @@ func (h *Handler) GetBlockchainMasterchainHead(ctx context.Context) (*oas.Blockc
 }
 
 func (h *Handler) GetBlockchainConfig(ctx context.Context) (*oas.BlockchainConfig, error) {
-	cfg, err := h.storage.GetLastConfig(ctx)
+	rawCfg, err := h.storage.GetConfigRaw(ctx)
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	cfg, err := ton.DecodeConfigParams(rawCfg)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
 	c := boc.NewCell()
-	err = tlb.Marshal(c, cfg)
+	err = tlb.Marshal(c, cfg) //todo: optimize. we can not marshal but take config cell directly from boc
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -188,15 +345,11 @@ func convertConfigToOasConfig(conf *ton.BlockchainConfig) (*oas.RawBlockchainCon
 }
 
 func (h *Handler) GetRawBlockchainConfig(ctx context.Context) (r *oas.RawBlockchainConfig, _ error) {
-	cfg, err := h.storage.GetLastConfig(ctx)
+	config, err := h.storage.GetLastConfig(ctx)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	config, err := ton.ConvertBlockchainConfig(cfg)
-	if err != nil {
-		return nil, toError(http.StatusInternalServerError, err)
-	}
-	rawConfig, err := convertConfigToOasConfig(config)
+	rawConfig, err := convertConfigToOasConfig(&config)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -216,7 +369,7 @@ func (h *Handler) GetRawBlockchainConfigFromBlock(ctx context.Context, params oa
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	config, err := ton.ConvertBlockchainConfig(cfg)
+	config, err := ton.ConvertBlockchainConfigStrict(cfg)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -228,19 +381,11 @@ func (h *Handler) GetRawBlockchainConfigFromBlock(ctx context.Context, params oa
 }
 
 func (h *Handler) GetBlockchainValidators(ctx context.Context) (*oas.Validators, error) {
-	mcInfoExtra, err := h.storage.GetMasterchainInfoExtRaw(ctx, 0)
+	blockHeader, err := h.storage.LastMasterchainBlockHeader(ctx)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	next := ton.BlockID{
-		Workchain: int32(mcInfoExtra.Last.Workchain),
-		Shard:     mcInfoExtra.Last.Shard,
-		Seqno:     mcInfoExtra.Last.Seqno,
-	}
-	blockHeader, err := h.storage.GetBlockHeader(ctx, next)
-	if err != nil {
-		return nil, toError(http.StatusInternalServerError, err)
-	}
+	next := blockHeader.BlockID
 	configBlockID := next
 	if !blockHeader.IsKeyBlock {
 		configBlockID.Seqno = uint32(blockHeader.PrevKeyBlockSeqno)
@@ -249,15 +394,7 @@ func (h *Handler) GetBlockchainValidators(ctx context.Context) (*oas.Validators,
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	config, err := ton.ConvertBlockchainConfig(rawConfig)
-	if err != nil {
-		return nil, toError(http.StatusInternalServerError, err)
-	}
-	bConfig, err := h.storage.TrimmedConfigBase64()
-	if err != nil {
-		return nil, toError(http.StatusInternalServerError, err)
-	}
-	configCell, err := boc.DeserializeSinglRootBase64(bConfig)
+	config, err := ton.ConvertBlockchainConfigStrict(rawConfig)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -296,7 +433,13 @@ func (h *Handler) GetBlockchainValidators(ctx context.Context) (*oas.Validators,
 		code := init.Code.Value.Value
 		data := init.Data.Value.Value
 
-		emulator, err := tvm.NewEmulator(&code, &data, configCell)
+		configObject := h.configPool.Get().(*tvm.Config)
+		defer h.configPool.Put(configObject)
+		if configObject == nil {
+			return nil, toError(http.StatusInternalServerError, fmt.Errorf("error getting BlockchainConfig from the pool"))
+		}
+
+		emulator, err := tvm.NewEmulator(&code, &data, nil, tvm.WithConfig(configObject))
 		if err != nil {
 			return nil, toError(http.StatusInternalServerError, err)
 		}
@@ -312,12 +455,21 @@ func (h *Handler) GetBlockchainValidators(ctx context.Context) (*oas.Validators,
 		}
 
 		validatorSet := config.ConfigParam34.CurValidators
+		var pubKeys map[tlb.Bits256]struct{}
 		var utimeSince uint32
 		switch validatorSet.SumType {
 		case "Validators":
 			utimeSince = validatorSet.Validators.UtimeSince
+			pubKeys = make(map[tlb.Bits256]struct{}, len(validatorSet.Validators.List.Keys()))
+			for _, descr := range validatorSet.Validators.List.Values() {
+				pubKeys[descr.PubKey()] = struct{}{}
+			}
 		case "ValidatorsExt":
 			utimeSince = validatorSet.ValidatorsExt.UtimeSince
+			pubKeys = make(map[tlb.Bits256]struct{}, len(validatorSet.ValidatorsExt.List.Keys()))
+			for _, descr := range validatorSet.ValidatorsExt.List.Values() {
+				pubKeys[descr.PubKey()] = struct{}{}
+			}
 		default:
 			return nil, toError(http.StatusInternalServerError, fmt.Errorf("unknown validator set type %v", validatorSet.SumType))
 		}
@@ -334,9 +486,14 @@ func (h *Handler) GetBlockchainValidators(ctx context.Context) (*oas.Validators,
 			Validators: make([]oas.Validator, 0, len(list.Validators)),
 		}
 		for _, v := range list.Validators {
+			// sometimes, participant_list_extended returns validators that are not in the current validator set,
+			// so we need to filter them out.
+			if _, ok := pubKeys[v.Pubkey]; !ok {
+				continue
+			}
 			validators.Validators = append(validators.Validators, oas.Validator{
-				Stake:       int64(v.Stake),
-				MaxFactor:   int64(v.MaxFactor),
+				Stake:       v.Stake,
+				MaxFactor:   v.MaxFactor,
 				Address:     v.Address.ToRaw(),
 				AdnlAddress: v.AdnlAddr,
 			})

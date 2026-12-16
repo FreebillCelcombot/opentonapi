@@ -9,7 +9,10 @@
          "Payload": ""
        },
        "Success": true,
-       "Type": "SmartContractExec"
+       "Type": "SmartContractExec",
+       "BaseTransactions": [
+         "dd73b0fbd2f8ddb788802e999afb4e27a931492036f9038a9f0b773caf96e923"
+       ]
      },
      {
        "NftItemTransfer": {
@@ -21,25 +24,29 @@
          "Refund": null
        },
        "Success": true,
-       "Type": "NftItemTransfer"
+       "Type": "NftItemTransfer",
+       "BaseTransactions": [
+         "e4717dd6a13f472299757879cf46480e07ea64fae7a5bccbc4a0766ba71b6f4e",
+         "af9603b51ea224f718d884d977b85ac9f46ead2c9fe2b424412dade6a8305e1a"
+       ]
      }
    ],
    "Accounts": [
      {
        "Account": "0:30635bdaa6736ad1ed89146b5a34e2cc21e9eca51031a463fe4c89a537304547",
-       "Ton": -11103691,
+       "Ton": -18337000,
        "Fee": 7233309,
        "Jettons": null
      },
      {
        "Account": "0:8b281b8add972723536fabedf3ccf203dac9ca7ca8869feda03f69f5d6bfbc24",
-       "Ton": 7607310,
+       "Ton": 0,
        "Fee": 7607310,
        "Jettons": null
      },
      {
        "Account": "0:e3e4dbd02b51e1e9c72de4f017f1771be882a8d479a3a1cd8b33535a83fd5fa4",
-       "Ton": 3496381,
+       "Ton": -2209623,
        "Fee": 5706004,
        "Jettons": null
      }

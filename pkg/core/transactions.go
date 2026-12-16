@@ -1,10 +1,13 @@
 package core
 
 import (
-	"github.com/tonkeeper/tongo/boc"
+	"fmt"
+	"github.com/tonkeeper/tongo/ton"
 	"math/big"
+	"strings"
 
 	"github.com/tonkeeper/tongo/abi"
+	"github.com/tonkeeper/tongo/boc"
 	"github.com/tonkeeper/tongo/tlb"
 
 	"github.com/tonkeeper/tongo"
@@ -60,6 +63,7 @@ type TxCreditPhase struct {
 
 type TxActionPhase struct {
 	Success        bool
+	ResultCode     int32
 	TotalActions   uint16
 	SkippedActions uint16
 	FwdFees        uint64
@@ -89,6 +93,8 @@ type Transaction struct {
 	OrigStatus tlb.AccountStatus
 	EndStatus  tlb.AccountStatus
 
+	EndBalance int64
+
 	PrevTransHash tongo.Bits256
 	PrevTransLt   uint64
 
@@ -106,12 +112,29 @@ type Transaction struct {
 	StorageFee int64
 	// TotalFee is the original total_fee of a transaction directly from the blockchain.
 	TotalFee int64
+	Raw      []byte
 }
 
 type MessageID struct {
 	CreatedLt   uint64
 	Source      *tongo.AccountID
 	Destination *tongo.AccountID
+}
+
+func (m MessageID) String() string {
+	builder := strings.Builder{}
+	builder.Write([]byte(fmt.Sprintf("%d/", m.CreatedLt)))
+	if m.Source != nil {
+		builder.Write([]byte(m.Source.ToRaw()))
+	} else {
+		builder.Write([]byte("x"))
+	}
+	if m.Destination != nil {
+		builder.Write([]byte("/" + m.Destination.ToRaw()))
+	} else {
+		builder.Write([]byte("/x"))
+	}
+	return builder.String()
 }
 
 func (m MessageID) IsExternal() bool {
@@ -122,8 +145,18 @@ func (m Message) IsEmission() bool {
 	return m.Source != nil && m.Source.IsZero() && m.Source.Workchain == -1 && m.Bounced == false
 }
 
+type MsgType string
+
+const (
+	IntMsg    MsgType = "IntMsg"
+	ExtInMsg  MsgType = "ExtInMsg"
+	ExtOutMsg MsgType = "ExtOutMsg"
+)
+
 type Message struct {
 	MessageID
+	MsgType           MsgType
+	Hash              ton.Bits256
 	SourceExtern      *ExternalAddress
 	DestinationExtern *ExternalAddress
 	IhrDisabled       bool

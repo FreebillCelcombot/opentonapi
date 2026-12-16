@@ -21,14 +21,12 @@ var cacheMetrics = promauto.NewGaugeVec(
 type Cache[K comparable, V any] struct {
 	cache      *cache.Cache[K, V]
 	metricName string
-	size       int
 }
 
 func NewLRUCache[K comparable, V any](size int, metricName string) Cache[K, V] {
 	return Cache[K, V]{
 		cache:      cache.New(cache.AsLRU[K, V](lru.WithCapacity(size))),
 		metricName: metricName,
-		size:       size,
 	}
 }
 
@@ -44,6 +42,10 @@ func (c *Cache[K, V]) Get(key K) (V, bool) {
 
 func (c *Cache[K, V]) Set(key K, val V, opts ...cache.ItemOption) {
 	c.cache.Set(key, val, opts...)
+}
+
+func (c *Cache[K, V]) Delete(key K) {
+	c.cache.Delete(key)
 }
 
 // Keys returns the keys of the cache. the order is relied on algorithms.

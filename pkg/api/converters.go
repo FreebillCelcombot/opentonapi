@@ -1,7 +1,7 @@
 package api
 
 import (
-	"encoding/hex"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -10,17 +10,27 @@ import (
 	"strings"
 	"unicode"
 
-	imgGenerator "github.com/tonkeeper/opentonapi/pkg/image"
+	"github.com/go-faster/jx"
+	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/boc"
 	"github.com/tonkeeper/tongo/tlb"
+	"google.golang.org/grpc/status"
 
-	"github.com/go-faster/jx"
+	"github.com/tonkeeper/opentonapi/pkg/core"
+	imgGenerator "github.com/tonkeeper/opentonapi/pkg/image"
 	"github.com/tonkeeper/opentonapi/pkg/oas"
-	"github.com/tonkeeper/tongo"
+	walletPkg "github.com/tonkeeper/opentonapi/pkg/wallet"
 )
 
 func toError(code int, err error) *oas.ErrorStatusCode {
-	return &oas.ErrorStatusCode{StatusCode: code, Response: oas.Error{Error: err.Error()}}
+	if strings.HasPrefix(err.Error(), "failed to connect to") || strings.Contains(err.Error(), "host=") {
+		return &oas.ErrorStatusCode{StatusCode: code, Response: oas.Error{Error: "unknown error"}}
+	}
+	if s, ok := status.FromError(err); ok {
+		return &oas.ErrorStatusCode{StatusCode: code, Response: oas.Error{Error: s.Message()}}
+	}
+	msg := err.Error()
+	return &oas.ErrorStatusCode{StatusCode: code, Response: oas.Error{Error: msg}}
 }
 
 func anyToJSONRawMap(a any) map[string]jx.Raw { //todo: переписать этот ужас
@@ -62,9 +72,8 @@ func anyToJSONRawMap(a any) map[string]jx.Raw { //todo: переписать э�
 }
 
 func convertAccountAddress(id tongo.AccountID, book addressBook) oas.AccountAddress {
-	i, prs := book.GetAddressInfoByAddress(id)
 	address := oas.AccountAddress{Address: id.ToRaw()}
-	if prs {
+	if i, prs := book.GetAddressInfoByAddress(id); prs {
 		if i.Name != "" {
 			address.SetName(oas.NewOptString(i.Name))
 		}
@@ -72,6 +81,9 @@ func convertAccountAddress(id tongo.AccountID, book addressBook) oas.AccountAddr
 			address.SetIcon(oas.NewOptString(imgGenerator.DefaultGenerator.GenerateImageUrl(i.Image, 200, 200)))
 		}
 		address.IsScam = i.IsScam
+	}
+	if wallet, err := book.IsWallet(id); err == nil {
+		address.IsWallet = wallet
 	}
 	return address
 }
@@ -172,12 +184,11 @@ func stringToTVMStackRecord(s string) (tlb.VmStackValue, error) {
 		return tlb.TlbStructToVmCellSlice(account.ID.ToMsgAddress())
 	}
 	if strings.HasPrefix(s, "0x") {
-		b, err := hex.DecodeString(s[2:])
-		if err != nil {
-			return tlb.VmStackValue{}, err
-		}
 		i := big.Int{}
-		i.SetBytes(b)
+		_, ok := i.SetString(s[2:], 16)
+		if !ok {
+			return tlb.VmStackValue{}, fmt.Errorf("invalid hex %v", s)
+		}
 		return tlb.VmStackValue{SumType: "VmStkInt", VmStkInt: tlb.Int257(i)}, nil
 	}
 	isDigit := true
@@ -194,9 +205,56 @@ func stringToTVMStackRecord(s string) (tlb.VmStackValue, error) {
 		}
 		return tlb.VmStackValue{SumType: "VmStkTinyInt", VmStkTinyInt: i}, nil
 	}
+	cells, err := boc.DeserializeBocHex(s)
+	if err == nil && len(cells) == 1 {
+		return tlb.CellToVmCellSlice(cells[0])
+	}
 	c, err := boc.DeserializeSinglRootBase64(s)
 	if err != nil {
 		return tlb.VmStackValue{}, err
 	}
 	return tlb.VmStackValue{SumType: "VmStkCell", VmStkCell: tlb.Ref[boc.Cell]{Value: *c}}, nil
+}
+
+func (h *Handler) convertMultisig(ctx context.Context, item core.Multisig) (*oas.Multisig, error) {
+	converted := oas.Multisig{
+		Address:   item.AccountID.ToRaw(),
+		Seqno:     item.Seqno,
+		Threshold: item.Threshold,
+	}
+	for _, account := range item.Signers {
+		converted.Signers = append(converted.Signers, account.ToRaw())
+	}
+	for _, account := range item.Proposers {
+		converted.Proposers = append(converted.Proposers, account.ToRaw())
+	}
+	for _, order := range item.Orders {
+		var signers []string
+		for _, account := range order.Signers {
+			signers = append(signers, account.ToRaw())
+		}
+		messages, err := convertMultisigActionsToRawMessages(order.Actions)
+		if err != nil {
+			return nil, err
+		}
+		risk, err := walletPkg.ExtractRiskFromRawMessages(messages)
+		if err != nil {
+			return nil, err
+		}
+		oasRisk, err := h.convertRisk(ctx, *risk, item.AccountID)
+		if err != nil {
+			return nil, err
+		}
+		converted.Orders = append(converted.Orders, oas.MultisigOrder{
+			Address:          order.AccountID.ToRaw(),
+			OrderSeqno:       order.OrderSeqno,
+			Threshold:        order.Threshold,
+			SentForExecution: order.SentForExecution,
+			Signers:          signers,
+			ApprovalsNum:     order.ApprovalsNum,
+			ExpirationDate:   order.ExpirationDate,
+			Risk:             oasRisk,
+		})
+	}
+	return &converted, nil
 }

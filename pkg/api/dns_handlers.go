@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/tonkeeper/opentonapi/pkg/core"
+	"github.com/tonkeeper/tongo/ton"
+
 	"github.com/tonkeeper/tongo/contract/dns"
 
 	"github.com/tonkeeper/opentonapi/pkg/oas"
@@ -27,15 +30,10 @@ func (h *Handler) dnsResolver(ctx context.Context) (*dns.DNS, error) {
 	if err != nil {
 		return nil, err
 	}
-	dnsRoot, ok := config.Config.Get(4)
+	root, ok := config.DnsRootAddr()
 	if !ok {
 		return nil, fmt.Errorf("no dns root in config")
 	}
-	var addr tlb.Bits256
-	if err := tlb.Unmarshal(&dnsRoot.Value, &addr); err != nil {
-		return nil, err
-	}
-	root := tongo.AccountID{Workchain: -1, Address: addr}
 	h.dns = dns.NewDNS(root, h.executor)
 	return h.dns, nil
 }
@@ -46,6 +44,9 @@ func (h *Handler) AccountDnsBackResolve(ctx context.Context, params oas.AccountD
 		return nil, toError(http.StatusBadRequest, err)
 	}
 	domains, err := h.storage.FindAllDomainsResolvedToAddress(ctx, account.ID, references.DomainSuffixes)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return &oas.DomainNames{Domains: []string{}}, nil
+	}
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -85,12 +86,15 @@ func (h *Handler) DnsResolve(ctx context.Context, params oas.DnsResolveParams) (
 	if len(params.DomainName) == 48 || len(params.DomainName) == 52 {
 		return nil, toError(http.StatusBadRequest, fmt.Errorf("domains with length 48 and 52 can't be resolved by security issues"))
 	}
+	if len(params.DomainName) > 127 {
+		return nil, toError(http.StatusBadRequest, fmt.Errorf("domain name is too long"))
+	}
 	dnsResolver, err := h.dnsResolver(ctx)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
 	records, err := dnsResolver.Resolve(ctx, params.DomainName)
-	if errors.Is(err, dns.ErrNotResolved) {
+	if errors.Is(err, dns.ErrNotResolved) || errors.Is(err, core.ErrEntityNotFound) {
 		return nil, toError(http.StatusNotFound, err)
 	}
 	if err != nil {
@@ -106,6 +110,7 @@ func (h *Handler) DnsResolve(ctx context.Context, params oas.DnsResolveParams) (
 				Address: convertMsgAddress(r.DNSSmcAddress.Address),
 				Names:   r.DNSSmcAddress.SmcCapability.Name,
 			}
+			w.Account = convertAccountAddress(ton.MustParseAccountID(w.Address), h.addressBook)
 			for _, c := range r.DNSSmcAddress.SmcCapability.Interfaces {
 				switch c {
 				case "seqno":
@@ -135,13 +140,16 @@ func (h *Handler) GetDnsInfo(ctx context.Context, params oas.GetDnsInfoParams) (
 		return nil, toError(http.StatusBadRequest, err)
 	}
 	nft, expTime, err := h.storage.GetDomainInfo(ctx, name)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
 	convertedDomainInfo := oas.DomainInfo{
 		Name: params.DomainName,
 	}
-	convertedDomainInfo.Item.SetTo(convertNFT(ctx, nft, h.addressBook, h.metaCache))
+	convertedDomainInfo.Item.SetTo(h.convertNFT(ctx, nft, h.addressBook, h.metaCache))
 	if expTime != 0 {
 		convertedDomainInfo.ExpiringAt.SetTo(expTime)
 	}

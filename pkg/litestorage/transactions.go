@@ -2,7 +2,7 @@ package litestorage
 
 import (
 	"context"
-	"fmt"
+
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/tlb"
@@ -15,14 +15,13 @@ func (s *LiteStorage) GetLogs(ctx context.Context, account tongo.AccountID, dest
 	}
 	txLt := beforeLT
 	for {
-		txs, err := s.GetAccountTransactions(ctx, account, limit, txLt, 0)
+		txs, err := s.GetAccountTransactions(ctx, account, limit, txLt, 0, true)
 		if err != nil {
 			return nil, err
 		}
 		if len(txs) == 0 {
 			return messages, nil
 		}
-		fmt.Println(len(txs), txs[0].Lt, txs[1].Lt)
 		for _, tx := range txs {
 			txLt = tx.Lt
 			for _, m := range tx.OutMsgs {

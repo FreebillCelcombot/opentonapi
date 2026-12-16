@@ -10,6 +10,7 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/tonkeeper/opentonapi/pkg/oas"
 	"go.uber.org/zap"
 )
 
@@ -22,15 +23,13 @@ func ogenLoggingMiddleware(logger *zap.Logger) middleware.Middleware {
 		logger.Info("Handling request")
 		resp, err := next(req)
 		if err != nil {
-			logger.Info("Fail", zap.Error(err))
-		} else {
-			var fields []zap.Field
-			if tresp, ok := resp.Type.(interface{ GetStatusCode() int }); ok {
-				fields = []zap.Field{
-					zap.Int("status_code", tresp.GetStatusCode()),
-				}
+			if oasError, ok := err.(*oas.ErrorStatusCode); ok && oasError.StatusCode == http.StatusInternalServerError {
+				logger.Error("Fail", zap.Error(err))
+			} else {
+				logger.Info("Fail", zap.Error(err))
 			}
-			logger.Info("Success", fields...)
+		} else {
+			logger.Info("Success")
 		}
 		return resp, err
 	}
@@ -89,9 +88,7 @@ type errorJSON struct {
 func ogenErrorsHandler(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
 	w.Header().Set("content-type", "application/json")
 	switch err.(type) {
-	case *ogenerrors.DecodeParamsError:
-		// a quick workaround on Sunday
-		// todo: fix it properly
+	case *ogenerrors.DecodeParamsError, *ogenerrors.DecodeBodyError, *ogenerrors.DecodeRequestError, *ogenerrors.DecodeParamError:
 		w.WriteHeader(http.StatusBadRequest)
 	default:
 		if errors.Is(err, ErrRateLimit) {

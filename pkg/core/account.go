@@ -7,25 +7,25 @@ import (
 
 	"github.com/shopspring/decimal"
 	"github.com/tonkeeper/tongo"
-	"github.com/tonkeeper/tongo/boc"
 	"github.com/tonkeeper/tongo/tlb"
 )
 
 // Account holds low-level details about a particular account taken directly from the blockchain.
 type Account struct {
-	AccountAddress    tongo.AccountID
-	Status            tlb.AccountStatus
-	TonBalance        int64
-	ExtraBalances     map[uint32]decimal.Decimal
-	LastTransactionLt uint64
-	Code              []byte
-	Data              []byte
-	FrozenHash        *tongo.Bits256
-	Storage           StorageInfo
-	Interfaces        []abi.ContractInterface
-	LastActivityTime  int64
-	GetMethods        []string
-	Libraries         map[tongo.Bits256]*boc.Cell
+	AccountAddress      tongo.AccountID
+	Status              tlb.AccountStatus
+	TonBalance          int64
+	ExtraBalances       map[uint32]decimal.Decimal
+	LastTransactionLt   uint64
+	LastTransactionHash tongo.Bits256
+	Code                []byte
+	Data                []byte
+	FrozenHash          *tongo.Bits256
+	Storage             StorageInfo
+	Interfaces          []abi.ContractInterface
+	LastActivityTime    int64
+	GetMethods          []string
+	Libraries           map[tongo.Bits256]*SimpleLib
 }
 
 // StorageInfo is taken from TLB storage_stat:StorageInfo.
@@ -48,8 +48,10 @@ type AccountInfo struct {
 
 // Contract represents an account but contains a few fields that are only relevant for smart contracts.
 type Contract struct {
-	Status    tlb.AccountStatus
-	Code      []byte
-	Data      []byte
-	Libraries map[tongo.Bits256]*boc.Cell
+	Status            tlb.AccountStatus
+	Balance           int64
+	Code              []byte
+	Data              []byte
+	Libraries         map[tongo.Bits256]*SimpleLib
+	LastTransactionLt uint64
 }

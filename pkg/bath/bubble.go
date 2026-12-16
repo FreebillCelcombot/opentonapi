@@ -2,22 +2,25 @@ package bath
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
 	"github.com/tonkeeper/tongo/tlb"
+	"github.com/tonkeeper/tongo/ton"
 )
 
 // Bubble represents a transaction in the beginning.
 // But we can merge neighbour bubbles together
 // if we find a known action pattern like an NFT Transfer or a SmartContractExecution in a trace.
 type Bubble struct {
-	Info      actioner
-	Accounts  []tongo.AccountID
-	Children  []*Bubble
-	ValueFlow *ValueFlow
+	Info        actioner
+	Accounts    []tongo.AccountID
+	Children    []*Bubble
+	ValueFlow   *ValueFlow
+	Transaction []ton.Bits256
 }
 
 // ContractDeployment holds information about initialization of a contract.
@@ -58,7 +61,7 @@ func fromTrace(trace *core.Trace) *Bubble {
 		account:                         Account{Address: trace.Account, Interfaces: trace.AccountInterfaces},
 		external:                        trace.InMsg == nil || trace.InMsg.IsExternal(),
 		accountWasActiveAtComputingTime: trace.Type != core.OrdinaryTx || trace.ComputePhase == nil || trace.ComputePhase.SkipReason != tlb.ComputeSkipReasonNoState,
-		additionalInfo:                  trace.AdditionalInfo,
+		additionalInfo:                  trace.AdditionalInfo(),
 	}
 
 	accounts := []tongo.AccountID{trace.Account}
@@ -69,18 +72,21 @@ func fromTrace(trace *core.Trace) *Bubble {
 		}
 		accounts = append(accounts, source.Address)
 	}
-	var inputAmount int64
 	var initInterfaces []abi.ContractInterface
 	if msg := trace.InMsg; msg != nil {
 		btx.bounce = msg.Bounce
 		btx.bounced = msg.Bounced
-		btx.inputAmount = msg.Value
-		inputAmount = msg.Value
+		btx.inputAmount += msg.Value
+		btx.inputAmount += msg.IhrFee
 		btx.opCode = msg.OpCode
 		btx.decodedBody = msg.DecodedBody
 		btx.inputFrom = source
 		btx.init = msg.Init
 		initInterfaces = msg.InitInterfaces
+	}
+	var inputAmount int64
+	if trace.Transaction.CreditPhase != nil {
+		inputAmount = int64(trace.Transaction.CreditPhase.CreditGrams)
 	}
 	aggregatedFee := trace.TotalFee
 	b := Bubble{
@@ -94,21 +100,34 @@ func fromTrace(trace *core.Trace) *Bubble {
 				},
 			},
 		},
+		Transaction: []ton.Bits256{trace.Hash},
 	}
-
 	for _, outMsg := range trace.OutMsgs {
 		b.ValueFlow.AddTons(trace.Account, -outMsg.Value)
-		aggregatedFee += outMsg.FwdFee
 	}
+	sort.Slice(trace.Children, func(i, j int) bool {
+		if trace.Children[i].InMsg == nil || trace.Children[j].InMsg == nil {
+			return false
+		}
+		return trace.Children[i].InMsg.CreatedLt < trace.Children[j].InMsg.CreatedLt
+	})
 	for i, c := range trace.Children {
 		if c.InMsg != nil {
 			// If an outbound message has a corresponding InMsg,
 			// we have removed it from OutMsgs to avoid duplicates.
 			// That's why we add tons here
 			b.ValueFlow.AddTons(trace.Account, -c.InMsg.Value)
-			aggregatedFee += c.InMsg.FwdFee
+
+			// We want to include ihr_fee into msg.Value
+			aggregatedFee -= c.InMsg.IhrFee
+			b.ValueFlow.Accounts[trace.Account].Ton -= c.InMsg.IhrFee
 		}
+
 		b.Children[i] = fromTrace(c)
+	}
+	if actionPhase := trace.Transaction.ActionPhase; actionPhase != nil {
+		aggregatedFee += int64(actionPhase.FwdFees)
+		aggregatedFee -= int64(actionPhase.TotalFees)
 	}
 	contractDeployed := trace.EndStatus == tlb.AccountActive && trace.OrigStatus != tlb.AccountActive
 	if contractDeployed {
@@ -118,10 +137,12 @@ func fromTrace(trace *core.Trace) *Bubble {
 				Success:               true,
 				AccountInitInterfaces: initInterfaces,
 			},
-			Accounts:  []tongo.AccountID{trace.Account},
-			ValueFlow: &ValueFlow{},
+			Accounts:    []tongo.AccountID{trace.Account},
+			ValueFlow:   &ValueFlow{},
+			Transaction: []ton.Bits256{trace.Hash},
 		})
 	}
+	b.ValueFlow.Accounts[trace.Account].Ton -= aggregatedFee
 	b.ValueFlow.Accounts[trace.Account].Fees = aggregatedFee
 	return &b
 }

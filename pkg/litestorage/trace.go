@@ -5,14 +5,22 @@ import (
 	"fmt"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
+	"github.com/tonkeeper/tongo/boc"
 
 	"github.com/tonkeeper/opentonapi/pkg/core"
 )
 
 const (
 	maxDepthLimit = 1024
+)
+
+var (
+	emulatedAccountCode = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "tonapi_emulated_account_code_litestorage_counter",
+	}, []string{"code_hash"})
 )
 
 func (s *LiteStorage) GetTrace(ctx context.Context, hash tongo.Bits256) (*core.Trace, error) {
@@ -32,7 +40,7 @@ func (s *LiteStorage) GetTrace(ctx context.Context, hash tongo.Bits256) (*core.T
 	return &trace, err
 }
 
-func (s *LiteStorage) SearchTraces(ctx context.Context, a tongo.AccountID, limit int, beforeLT, startTime, endTime *int64, initiator bool) ([]tongo.Bits256, error) {
+func (s *LiteStorage) SearchTraces(ctx context.Context, a tongo.AccountID, limit int, beforeLT, startTime, endTime *int64, initiator bool) ([]core.TraceID, error) {
 	return nil, nil
 }
 
@@ -145,7 +153,21 @@ func (s *LiteStorage) getAccountInterfaces(ctx context.Context, id tongo.Account
 	if err != nil {
 		return nil, err
 	}
-	inspector := abi.NewContractInspector()
+	if len(account.Code) > 0 {
+		cells, err := boc.DeserializeBoc(account.Code)
+		if err != nil {
+			return nil, err
+		}
+		if len(cells) == 0 {
+			return nil, fmt.Errorf("failed to find a root cell")
+		}
+		h, err := cells[0].HashString()
+		if err != nil {
+			return nil, err
+		}
+		emulatedAccountCode.WithLabelValues(h).Inc()
+	}
+	inspector := abi.NewContractInspector(abi.InspectWithLibraryResolver(s))
 	cd, err := inspector.InspectContract(ctx, account.Code, s.executor, id)
 	if err != nil {
 		return nil, err

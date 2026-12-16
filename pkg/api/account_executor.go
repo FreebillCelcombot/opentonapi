@@ -2,29 +2,38 @@ package api
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
+	"sync"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/boc"
 	"github.com/tonkeeper/tongo/tlb"
 	"github.com/tonkeeper/tongo/tvm"
+	"github.com/tonkeeper/tongo/tvm/precompiled"
 
 	"github.com/tonkeeper/opentonapi/pkg/core"
 )
 
+var precompileUsageMc = promauto.NewCounterVec(prometheus.CounterOpts{
+	Name: "emulation_precompile_usage",
+}, []string{"status", "hash"})
+
 type shardsAccountExecutor struct {
-	accounts     map[tongo.AccountID]tlb.ShardAccount
-	configBase64 string
-	resolver     core.LibraryResolver
-	executor     executor
+	accounts   map[tongo.AccountID]tlb.ShardAccount
+	resolver   core.LibraryResolver
+	executor   executor
+	configPool *sync.Pool
 }
 
-func newSharedAccountExecutor(accounts map[tongo.AccountID]tlb.ShardAccount, executor executor, resolver core.LibraryResolver, configBase64 string) *shardsAccountExecutor {
+func newSharedAccountExecutor(accounts map[tongo.AccountID]tlb.ShardAccount, executor executor, resolver core.LibraryResolver, configPool *sync.Pool) *shardsAccountExecutor {
 	return &shardsAccountExecutor{
-		accounts:     accounts,
-		configBase64: configBase64,
-		resolver:     resolver,
-		executor:     executor,
+		accounts:   accounts,
+		resolver:   resolver,
+		executor:   executor,
+		configPool: configPool,
 	}
 }
 
@@ -36,6 +45,21 @@ func (s shardsAccountExecutor) RunSmcMethodByID(ctx context.Context, accountID t
 	code, data := accountCode(account), accountData(account)
 	if code == nil || data == nil {
 		return 0, nil, errors.New("account not found")
+	}
+	codeHash, err := code.Hash()
+	if err != nil {
+		return 0, nil, err
+	}
+	precompile := precompiled.KnownMethods[precompiled.MethodCode{MethodID: methodID, CodeHash: [32]byte(codeHash)}]
+	if precompile != nil {
+		stack, err := precompile(data, params)
+		if err == nil {
+			precompileUsageMc.WithLabelValues("success", hex.EncodeToString(codeHash)).Inc()
+			return 0, stack, nil
+		}
+		precompileUsageMc.WithLabelValues("unsuccess", hex.EncodeToString(codeHash)).Inc()
+	} else {
+		precompileUsageMc.WithLabelValues("not_found", hex.EncodeToString(codeHash)).Inc()
 	}
 	codeBoc, err := code.ToBocBase64()
 	if err != nil {
@@ -50,7 +74,17 @@ func (s shardsAccountExecutor) RunSmcMethodByID(ctx context.Context, accountID t
 	if err != nil {
 		return 0, nil, err
 	}
-	e, err := tvm.NewEmulatorFromBOCsBase64(codeBoc, dataBoc, s.configBase64, tvm.WithLibrariesBase64(librariesBase64))
+	configObject := s.configPool.Get().(*tvm.Config)
+	defer s.configPool.Put(configObject)
+
+	if configObject == nil {
+		return 0, nil, errors.New("error getting BlockchainConfig from the pool")
+	}
+
+	e, err := tvm.NewEmulatorFromBOCsBase64(codeBoc, dataBoc, "",
+		tvm.WithLibrariesBase64(librariesBase64),
+		tvm.WithLibraryResolver(s.resolver),
+		tvm.WithConfig(configObject))
 	if err != nil {
 		return 0, nil, err
 	}

@@ -1,23 +1,23 @@
 package bath
 
 import (
+	"unsafe"
+
 	"github.com/tonkeeper/opentonapi/pkg/sentry"
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
 	"golang.org/x/exp/slices"
-	"unsafe"
 )
 
 type bubbleCheck func(bubble *Bubble) bool
 type Straw[newBubbleT actioner] struct {
-	CheckFuncs  []bubbleCheck
-	Builder     func(newAction *newBubbleT, bubble *Bubble) error
-	SingleChild *Straw[newBubbleT]
-	Children    []Straw[newBubbleT]
-	Optional    bool
+	CheckFuncs       []bubbleCheck
+	Builder          func(newAction *newBubbleT, bubble *Bubble) error //uses to convert old bubble to new Bubble.Info
+	ValueFlowUpdater func(newAction *newBubbleT, flow *ValueFlow)
+	SingleChild      *Straw[newBubbleT]
+	Children         []Straw[newBubbleT]
+	Optional         bool
 }
-
-//todo: https://tonviewer.com/transaction/16462168398a5c6324602beb1da2e90ab5510aaf180ec00404620a33487fa180
 
 func (s Straw[newBubbleT]) match(bubble *Bubble) (mappings []struct {
 	s Straw[newBubbleT]
@@ -74,7 +74,9 @@ func (s Straw[newBubbleT]) Merge(bubble *Bubble) bool {
 	var newBubble newBubbleT
 	var newChildren []*Bubble
 	newAccounts := bubble.Accounts
+	newTransaction := bubble.Transaction
 	nvf := newValueFlow()
+	var finalizer func(newAction *newBubbleT, flow *ValueFlow)
 	for i := len(mapping) - 1; i >= 0; i-- {
 		if mapping[i].s.Builder != nil {
 			err := mapping[i].s.Builder(&newBubble, mapping[i].b)
@@ -83,8 +85,12 @@ func (s Straw[newBubbleT]) Merge(bubble *Bubble) bool {
 				return false
 			}
 		}
+		if mapping[i].s.ValueFlowUpdater != nil {
+			finalizer = mapping[i].s.ValueFlowUpdater
+		}
 		nvf.Merge(mapping[i].b.ValueFlow)
 		newAccounts = append(newAccounts, mapping[i].b.Accounts...)
+		newTransaction = append(newTransaction, mapping[i].b.Transaction...)
 		for _, child := range mapping[i].b.Children {
 			if slices.ContainsFunc(mapping, func(s struct {
 				s Straw[newBubbleT]
@@ -97,11 +103,15 @@ func (s Straw[newBubbleT]) Merge(bubble *Bubble) bool {
 			newChildren = append(newChildren, child)
 		}
 	}
+	if finalizer != nil {
+		finalizer(&newBubble, nvf)
+	}
 	n := Bubble{
-		Info:      newBubble,
-		Accounts:  newAccounts,
-		Children:  newChildren,
-		ValueFlow: nvf,
+		Info:        newBubble,
+		Accounts:    newAccounts,
+		Children:    newChildren,
+		ValueFlow:   nvf,
+		Transaction: newTransaction,
 	}
 	*bubble = n
 	return true
@@ -129,6 +139,10 @@ func Is(t actioner) bubbleCheck {
 	}
 }
 
+func IsNftTransfer(b *Bubble) bool {
+	_, ok := b.Info.(BubbleNftTransfer)
+	return ok
+}
 func IsJettonTransfer(b *Bubble) bool {
 	_, ok := b.Info.(BubbleJettonTransfer)
 	return ok
@@ -137,7 +151,7 @@ func IsJettonTransfer(b *Bubble) bool {
 func IsJettonReceiver(iface abi.ContractInterface) bubbleCheck {
 	return func(bubble *Bubble) bool {
 		t, ok := bubble.Info.(BubbleJettonTransfer)
-		if !ok {
+		if !ok || t.recipient == nil {
 			return false
 		}
 		return t.recipient.Is(iface)
@@ -155,6 +169,10 @@ func HasOpcode(op uint32) bubbleCheck {
 		opCode := b.Info.(BubbleTx).opCode
 		return opCode != nil && *opCode == op
 	}
+}
+
+func HasEmptyBody(b *Bubble) bool {
+	return b.Info.(BubbleTx).decodedBody == nil && b.Info.(BubbleTx).opCode == nil
 }
 
 func HasOperation(name abi.MsgOpName) bubbleCheck {

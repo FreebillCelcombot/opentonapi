@@ -6,20 +6,20 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Narasimha1997/ratelimiter"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/tonkeeper/opentonapi/pkg/cache"
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/tongo"
 	"go.uber.org/zap"
-	"golang.org/x/exp/maps"
 )
 
 var (
 	traceNumber = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "trace_number",
-		Help: "Number of processed traces",
-	}, []string{"completeness"})
+		Name: "streaming_api_trace_dispatch",
+		Help: "Number of traces",
+	}, []string{"type"})
 )
 
 type SubscribeToTraceOptions struct {
@@ -36,8 +36,8 @@ type storage interface {
 }
 
 type dispatcher interface {
-	dispatch(accountIDs []tongo.AccountID, event []byte)
-	registerSubscriber(fn DeliveryFn, options SubscribeToTraceOptions) CancelFn
+	Dispatch(accountIDs []tongo.AccountID, event []byte)
+	RegisterSubscriber(fn DeliveryFn, options SubscribeToTraceOptions) CancelFn
 }
 
 type Tracer struct {
@@ -73,7 +73,7 @@ func (t *Tracer) SubscribeToTraces(ctx context.Context, deliveryFn DeliveryFn, o
 		zap.Bool("all-accounts", opts.AllAccounts),
 		zap.Stringers("accounts", opts.Accounts))
 
-	return t.dispatcher.registerSubscriber(deliveryFn, opts)
+	return t.dispatcher.RegisterSubscriber(deliveryFn, opts)
 }
 
 func (t *Tracer) Run(ctx context.Context) {
@@ -85,13 +85,20 @@ func (t *Tracer) Run(ctx context.Context) {
 			return
 		}
 		txCh <- tx
-	}, SubscribeToTransactionsOptions{AllAccounts: true})
+	}, SubscribeToTransactionsOptions{AllAccounts: true, AllOperations: true})
 
 	defer cancelFn()
+
+	limiter := ratelimiter.NewDefaultLimiter(300, 10*time.Second)
+	defer limiter.Kill()
 
 	for txEvent := range txCh {
 		if ctx.Err() != nil {
 			return
+		}
+		if allow, _ := limiter.ShouldAllow(1); !allow {
+			traceNumber.With(map[string]string{"type": "dropped"}).Inc()
+			continue
 		}
 		go func(txEvent TransactionEventData) {
 			var hash tongo.Bits256
@@ -100,11 +107,16 @@ func (t *Tracer) Run(ctx context.Context) {
 				t.logger.Error("hash.FromHex() failed", zap.Error(err))
 				return
 			}
-			trace, err := t.storage.GetTrace(ctx, hash)
-			if err != nil {
+			for i := 0; i < 15; i++ {
+				trace, err := t.storage.GetTrace(ctx, hash)
+				if err != nil {
+					time.Sleep(1 * time.Second)
+					continue
+				}
+				t.dispatch(trace)
 				return
 			}
-			t.dispatch(trace)
+			traceNumber.With(map[string]string{"type": "failed-to-load"}).Inc()
 		}(txEvent)
 	}
 }
@@ -123,34 +135,29 @@ func (t *Tracer) putTraceInCache(hash string) (success bool) {
 
 func (t *Tracer) dispatch(trace *core.Trace) {
 	if trace.InProgress() {
-		traceNumber.With(map[string]string{"completeness": "inProgress"}).Inc()
+		traceNumber.With(map[string]string{"type": "dispatched-in-progress"}).Inc()
 		return
 	}
-	traceNumber.With(map[string]string{"completeness": "completed"}).Inc()
+	traceNumber.With(map[string]string{"type": "dispatched-completed"}).Inc()
 
-	if !t.putTraceInCache(trace.Hash.Hex()) {
+	if success := t.putTraceInCache(trace.Hash.Hex()); !success {
+		// ok, this trace is already in cache meaning that we already sent it to subscribers.
+		// ignore it.
 		return
 	}
+	traceNumber.With(map[string]string{"type": "converted-to-event"}).Inc()
 
-	accounts := make(map[tongo.AccountID]struct{})
-	queue := []*core.Trace{trace}
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-		accounts[current.Account] = struct{}{}
-		queue = append(queue, current.Children...)
-	}
-
-	accountIDs := maps.Keys(accounts)
+	accounts := core.DistinctAccounts(trace)
 	eventData := &TraceEventData{
-		AccountIDs: accountIDs,
+		AccountIDs: accounts,
 		Hash:       trace.Hash.Hex(),
 	}
+
 	eventJSON, err := json.Marshal(eventData)
 	if err != nil {
 		t.logger.Error("json.Marshal() failed: %v", zap.Error(err))
 		return
 	}
 
-	t.dispatcher.dispatch(accountIDs, eventJSON)
+	t.dispatcher.Dispatch(accounts, eventJSON)
 }

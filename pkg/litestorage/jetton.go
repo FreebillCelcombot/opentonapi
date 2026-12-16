@@ -13,9 +13,10 @@ import (
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
 	"github.com/tonkeeper/tongo/liteapi"
+	"github.com/tonkeeper/tongo/ton"
 )
 
-func (s *LiteStorage) GetJettonWalletsByOwnerAddress(ctx context.Context, address tongo.AccountID) ([]core.JettonWallet, error) {
+func (s *LiteStorage) GetJettonWalletsByOwnerAddress(ctx context.Context, address ton.AccountID, jetton *ton.AccountID, mintless bool) ([]core.JettonWallet, error) {
 	timer := prometheus.NewTimer(prometheus.ObserverFunc(func(v float64) {
 		storageTimeHistogramVec.WithLabelValues("get_jetton_wallets_by_owner").Observe(v)
 	}))
@@ -107,11 +108,13 @@ func (s *LiteStorage) GetJettonMasterData(ctx context.Context, master tongo.Acco
 	if !ok {
 		return core.JettonMaster{}, fmt.Errorf("invalid jetton data result")
 	}
-	return core.JettonMaster{
+	jettonMaster := core.JettonMaster{
 		Address:     master,
 		TotalSupply: big.Int(r.TotalSupply),
-		Mintable:    r.Mintable != 0,
-	}, nil
+		Mintable:    r.Mintable,
+	}
+	jettonMaster.Admin, _ = tongo.AccountIDFromTlb(r.AdminAddress)
+	return jettonMaster, nil
 }
 
 func (s *LiteStorage) GetAccountJettonsHistory(ctx context.Context, address tongo.AccountID, limit int, beforeLT, startTime, endTime *int64) ([]tongo.Bits256, error) {

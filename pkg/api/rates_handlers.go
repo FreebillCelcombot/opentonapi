@@ -14,6 +14,22 @@ import (
 	"github.com/tonkeeper/tongo/ton"
 )
 
+func (h *Handler) GetMarketsRates(ctx context.Context) (*oas.GetMarketsRatesOK, error) {
+	markets, err := h.ratesSource.GetMarketsTonPrice()
+	if err != nil {
+		return nil, toError(http.StatusBadRequest, err)
+	}
+	var converted []oas.MarketTonRates
+	for _, market := range markets {
+		converted = append(converted, oas.MarketTonRates{
+			Market:         market.Name,
+			UsdPrice:       market.UsdPrice,
+			LastDateUpdate: market.DateUpdate.Unix(),
+		})
+	}
+	return &oas.GetMarketsRatesOK{Markets: converted}, nil
+}
+
 func (h *Handler) GetChartRates(ctx context.Context, params oas.GetChartRatesParams) (*oas.GetChartRatesOK, error) {
 	var (
 		token              string
@@ -37,7 +53,15 @@ func (h *Handler) GetChartRates(ctx context.Context, params oas.GetChartRatesPar
 	if params.EndDate.Set {
 		endDate = &params.EndDate.Value
 	}
-	charts, err := h.ratesSource.GetRatesChart(token, params.Currency.Value, startDate, endDate)
+	var defaultPointsCount = 200
+	if params.PointsCount.Set {
+		if params.PointsCount.Value > defaultPointsCount {
+			return nil, toError(http.StatusBadRequest, fmt.Errorf("max points: %v", defaultPointsCount))
+		} else {
+			defaultPointsCount = params.PointsCount.Value
+		}
+	}
+	charts, err := h.ratesSource.GetRatesChart(token, params.Currency.Value, defaultPointsCount, startDate, endDate)
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -49,8 +73,7 @@ func (h *Handler) GetChartRates(ctx context.Context, params oas.GetChartRatesPar
 }
 
 func (h *Handler) GetRates(ctx context.Context, params oas.GetRatesParams) (*oas.GetRatesOK, error) {
-	params.Tokens = strings.TrimSpace(params.Tokens)
-	tokens := strings.Split(params.Tokens, ",")
+	tokens := params.Tokens
 	if len(tokens) == 0 {
 		return nil, toError(http.StatusBadRequest, fmt.Errorf("tokens is required param"))
 	}
@@ -68,8 +91,7 @@ func (h *Handler) GetRates(ctx context.Context, params oas.GetRatesParams) (*oas
 		convertedTokens = append(convertedTokens, token)
 	}
 
-	params.Currencies = strings.TrimSpace(params.Currencies)
-	currencies := strings.Split(params.Currencies, ",")
+	currencies := params.Currencies
 	if len(currencies) == 0 {
 		return nil, toError(http.StatusBadRequest, fmt.Errorf("currencies is required param"))
 	}
@@ -98,7 +120,7 @@ func (h *Handler) GetRates(ctx context.Context, params oas.GetRatesParams) (*oas
 			}
 		}
 	}
-	if human { // temporary kludge for keeper
+	if human { // temporary kludge for keeper todo: remove
 		temp := make(map[string]oas.TokenRates, len(ratesRes))
 		for k, v := range ratesRes {
 			if len(k) > 48 {
@@ -164,8 +186,9 @@ func convertRates(rates map[string]oas.TokenRates, token, currency string, today
 	}
 	todayTokenPrice, ok := todayRates[token]
 	if !ok {
-		rate = oas.TokenRates{Prices: oas.NewOptTokenRatesPrices(oas.TokenRatesPrices{}), Diff24h: oas.NewOptTokenRatesDiff24h(oas.TokenRatesDiff24h{}), Diff7d: oas.NewOptTokenRatesDiff7d(oas.TokenRatesDiff7d{}), Diff30d: oas.NewOptTokenRatesDiff30d(oas.TokenRatesDiff30d{})}
-		return rates, nil
+		todayTokenPrice = 0.0
+		//rate = oas.TokenRates{Prices: oas.NewOptTokenRatesPrices(oas.TokenRatesPrices{}), Diff24h: oas.NewOptTokenRatesDiff24h(oas.TokenRatesDiff24h{}), Diff7d: oas.NewOptTokenRatesDiff7d(oas.TokenRatesDiff7d{}), Diff30d: oas.NewOptTokenRatesDiff30d(oas.TokenRatesDiff30d{})}
+		//return rates, nil
 	}
 	convertedTodayPrice := todayTokenPrice * (1 / todayCurrencyPrice)
 	rate.Prices.Value[currency] = convertedTodayPrice
@@ -187,29 +210,29 @@ func convertRates(rates map[string]oas.TokenRates, token, currency string, today
 
 	switch true {
 	case diff24h < 0:
-		rate.Diff24h.Value[currency] = fmt.Sprintf("%.2f%%", diff24h)
+		rate.Diff24h.Value[currency] = fmt.Sprintf("−%.2f%%", math.Abs(diff24h))
 	case diff24h > 0:
 		rate.Diff24h.Value[currency] = fmt.Sprintf("+%.2f%%", diff24h)
 	default:
-		rate.Diff24h.Value[currency] = "0"
+		rate.Diff24h.Value[currency] = "0.00%"
 	}
 
 	switch true {
 	case diff7w < 0:
-		rate.Diff7d.Value[currency] = fmt.Sprintf("%.2f%%", diff7w)
+		rate.Diff7d.Value[currency] = fmt.Sprintf("−%.2f%%", math.Abs(diff7w))
 	case diff7w > 0:
 		rate.Diff7d.Value[currency] = fmt.Sprintf("+%.2f%%", diff7w)
 	default:
-		rate.Diff7d.Value[currency] = "0"
+		rate.Diff7d.Value[currency] = "0.00%"
 	}
 
 	switch true {
 	case diff1m < 0:
-		rate.Diff30d.Value[currency] = fmt.Sprintf("%.2f%%", diff1m)
+		rate.Diff30d.Value[currency] = fmt.Sprintf("−%.2f%%", math.Abs(diff1m))
 	case diff1m > 0:
 		rate.Diff30d.Value[currency] = fmt.Sprintf("+%.2f%%", diff1m)
 	default:
-		rate.Diff30d.Value[currency] = "0"
+		rate.Diff30d.Value[currency] = "0.00%"
 	}
 
 	return rates, nil

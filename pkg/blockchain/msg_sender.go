@@ -3,22 +3,32 @@ package blockchain
 import (
 	"context"
 	"fmt"
+	"math/rand"
 	"sync"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/sourcegraph/conc/iter"
 
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/config"
 	"github.com/tonkeeper/tongo/liteapi"
+	"go.uber.org/zap"
 )
 
 const ttl = 5 * 60 // in seconds
 
 // MsgSender provides a method to send a message to the blockchain.
 type MsgSender struct {
-	mu     sync.Mutex
-	client *liteapi.Client
+	logger         *zap.Logger
+	sendingClients []*liteapi.Client
 	// receivers get a copy of a message before sending it to the blockchain.
-	receivers []chan<- ExtInMsgCopy
+	// receivers is a read-only map/field.
+	receivers map[string]chan<- ExtInMsgCopy
+
+	// mu protects "batches".
+	mu sync.Mutex
 	// batches is used as a cache for boc multi-sending.
 	batches []batchOfMessages
 }
@@ -40,27 +50,52 @@ type ExtInMsgCopy struct {
 	Accounts map[tongo.AccountID]struct{}
 }
 
+var liteserverMessageSendMc = promauto.NewCounterVec(prometheus.CounterOpts{
+	Name: "liteserver_message_send",
+}, []string{"server", "result", "iteration"})
+
 func (m *ExtInMsgCopy) IsEmulation() bool {
 	return len(m.Accounts) > 0
 }
 
-func NewMsgSender(servers []config.LiteServer, receivers []chan<- ExtInMsgCopy) (*MsgSender, error) {
+func NewMsgSender(logger *zap.Logger, servers []config.LiteServer, receivers map[string]chan<- ExtInMsgCopy) (*MsgSender, error) {
 	var (
-		client *liteapi.Client
-		err    error
+		client  *liteapi.Client
+		clients []*liteapi.Client
+		err     error
 	)
 	if len(servers) == 0 {
 		fmt.Println("USING PUBLIC CONFIG for NewMsgSender! BE CAREFUL!")
 		client, err = liteapi.NewClientWithDefaultMainnet()
+		if err != nil {
+			return nil, err
+		}
+		clients = append(clients, client)
 	} else {
-		client, err = liteapi.NewClient(liteapi.WithLiteServers(servers))
+		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+		defer cancel()
+
+		tmpClients := iter.Map[config.LiteServer, *liteapi.Client](servers, func(s *config.LiteServer) *liteapi.Client {
+			c, err := liteapi.NewClient(liteapi.WithInitializationContext(ctx), liteapi.WithLiteServers([]config.LiteServer{*s}))
+			if err != nil {
+				return nil
+			}
+			return c
+		})
+		for _, cli := range tmpClients {
+			if cli != nil {
+				clients = append(clients, cli)
+			}
+		}
 	}
-	if err != nil {
-		return nil, err
+	if len(clients) == 0 {
+		return nil, fmt.Errorf("no lite clients available")
 	}
+
 	msgSender := &MsgSender{
-		client:    client,
-		receivers: receivers,
+		sendingClients: clients,
+		logger:         logger,
+		receivers:      receivers,
 	}
 	go func() {
 		for {
@@ -109,10 +144,28 @@ func (ms *MsgSender) SendMessage(ctx context.Context, msgCopy ExtInMsgCopy) erro
 	if err := liteapi.VerifySendMessagePayload(msgCopy.Payload); err != nil {
 		return err
 	}
-	for _, ch := range ms.receivers {
-		ch <- msgCopy
+	for name, ch := range ms.receivers {
+		select {
+		case ch <- msgCopy:
+		default:
+			ms.logger.Warn("receiver is too slow", zap.String("name", name))
+		}
 	}
-	_, err := ms.client.SendMessage(ctx, msgCopy.Payload)
+	return ms.send(ctx, msgCopy.Payload)
+}
+
+func (ms *MsgSender) send(ctx context.Context, payload []byte) error {
+	var err error
+	for i := 0; i < 3; i++ {
+		serverNumber := rand.Intn(len(ms.sendingClients))
+		c := ms.sendingClients[serverNumber]
+		_, err = c.SendMessage(ctx, payload)
+		if err == nil {
+			liteserverMessageSendMc.WithLabelValues(fmt.Sprintf("%d", serverNumber), "success", fmt.Sprintf("%d", i)).Inc()
+			return nil
+		}
+		liteserverMessageSendMc.WithLabelValues(fmt.Sprintf("%d", serverNumber), "error", fmt.Sprintf("%d", i)).Inc()
+	}
 	return err
 }
 
@@ -123,8 +176,9 @@ func (ms *MsgSender) sendMessageFromBatch(msgCopy ExtInMsgCopy) error {
 	for _, ch := range ms.receivers {
 		ch <- msgCopy
 	}
-	_, err := ms.client.SendMessage(context.TODO(), msgCopy.Payload)
-	return err
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*2)
+	defer cancel()
+	return ms.send(ctx, msgCopy.Payload)
 }
 
 func (ms *MsgSender) SendMultipleMessages(ctx context.Context, copies []ExtInMsgCopy) {
@@ -138,4 +192,8 @@ func (ms *MsgSender) SendMultipleMessages(ctx context.Context, copies []ExtInMsg
 		Copies: copies,
 		RecvAt: now,
 	})
+}
+
+func (ms *MsgSender) SendingClientsNumber() int {
+	return len(ms.sendingClients)
 }

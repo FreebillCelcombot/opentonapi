@@ -5,13 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/tonkeeper/opentonapi/pkg/bath"
 	"github.com/tonkeeper/opentonapi/pkg/core"
 	"github.com/tonkeeper/opentonapi/pkg/oas"
 	"github.com/tonkeeper/tongo"
-	"github.com/tonkeeper/tongo/liteapi"
+	"github.com/tonkeeper/tongo/ton"
 )
 
 func (h *Handler) GetAccountJettonsBalances(ctx context.Context, params oas.GetAccountJettonsBalancesParams) (*oas.JettonsBalances, error) {
@@ -19,7 +20,7 @@ func (h *Handler) GetAccountJettonsBalances(ctx context.Context, params oas.GetA
 	if err != nil {
 		return nil, toError(http.StatusBadRequest, err)
 	}
-	wallets, err := h.storage.GetJettonWalletsByOwnerAddress(ctx, account.ID)
+	wallets, err := h.storage.GetJettonWalletsByOwnerAddress(ctx, account.ID, nil, slices.Contains(params.SupportedExtensions, "custom_payload"))
 	if errors.Is(err, core.ErrEntityNotFound) {
 		return &oas.JettonsBalances{}, nil
 	}
@@ -29,62 +30,40 @@ func (h *Handler) GetAccountJettonsBalances(ctx context.Context, params oas.GetA
 	var balances = oas.JettonsBalances{
 		Balances: make([]oas.JettonBalance, 0, len(wallets)),
 	}
-	var currencies []string
-	if params.Currencies.IsSet() {
-		params.Currencies.Value = strings.TrimSpace(params.Currencies.Value)
-		currencies = strings.Split(params.Currencies.Value, ",")
-		if len(currencies) > 100 {
-			return nil, toError(http.StatusBadRequest, fmt.Errorf("max params limit is 100 items"))
-		}
-		for idx, currency := range currencies {
-			if jetton, err := tongo.ParseAddress(currency); err == nil {
-				currency = jetton.ID.ToRaw()
-			} else {
-				currency = strings.ToUpper(currency)
-			}
-			currencies[idx] = currency
-		}
-	}
-	todayRates, yesterdayRates, weekRates, monthRates, _ := h.getRates()
 	for _, wallet := range wallets {
-		jettonBalance := oas.JettonBalance{
-			Balance:       wallet.Balance.String(),
-			WalletAddress: convertAccountAddress(wallet.Address, h.addressBook),
-		}
-		rates := make(map[string]oas.TokenRates)
-		for _, currency := range currencies {
-			if rates, err = convertRates(rates, wallet.JettonAddress.ToRaw(), currency, todayRates, yesterdayRates, weekRates, monthRates); err != nil {
-				continue
-			}
-		}
-		price := rates[wallet.JettonAddress.ToRaw()]
-		if len(rates) > 0 && len(price.Prices.Value) > 0 {
-			jettonBalance.Price.SetTo(price)
-		}
-		meta, err := h.storage.GetJettonMasterMetadata(ctx, wallet.JettonAddress)
-		if err != nil && err.Error() == "not enough refs" {
-			// happens when metadata is broken, for example.
+		jettonBalance, err := h.convertJettonBalance(ctx, wallet, params.Currencies)
+		if err != nil {
 			continue
 		}
-		if err != nil && errors.Is(err, liteapi.ErrOnchainContentOnly) {
-			// we don't support such jettons
-			continue
-		}
-		if err != nil && !errors.Is(err, core.ErrEntityNotFound) {
-			return nil, toError(http.StatusNotFound, err)
-		}
-		var normalizedMetadata NormalizedMetadata
-		info, ok := h.addressBook.GetJettonInfoByAddress(wallet.JettonAddress)
-		if ok {
-			normalizedMetadata = NormalizeMetadata(meta, &info, false)
-		} else {
-			normalizedMetadata = NormalizeMetadata(meta, nil, h.spamFilter.IsJettonBlacklisted(wallet.JettonAddress, meta.Symbol))
-		}
-		jettonBalance.Jetton = jettonPreview(wallet.JettonAddress, normalizedMetadata)
 		balances.Balances = append(balances.Balances, jettonBalance)
 	}
-
 	return &balances, nil
+}
+
+func (h *Handler) GetAccountJettonBalance(ctx context.Context, params oas.GetAccountJettonBalanceParams) (*oas.JettonBalance, error) {
+	account, err := tongo.ParseAddress(params.AccountID)
+	if err != nil {
+		return nil, toError(http.StatusBadRequest, err)
+	}
+	jettonAccount, err := tongo.ParseAddress(params.JettonID)
+	if err != nil {
+		return nil, toError(http.StatusBadRequest, err)
+	}
+	wallets, err := h.storage.GetJettonWalletsByOwnerAddress(ctx, account.ID, &jettonAccount.ID, slices.Contains(params.SupportedExtensions, "custom_payload"))
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return &oas.JettonBalance{}, nil
+	}
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	if len(wallets) == 0 {
+		return &oas.JettonBalance{}, nil
+	}
+	jettonBalance, err := h.convertJettonBalance(ctx, wallets[0], params.Currencies)
+	if err != nil {
+		return nil, err
+	}
+	return &jettonBalance, nil
 }
 
 func (h *Handler) GetJettonInfo(ctx context.Context, params oas.GetJettonInfoParams) (*oas.JettonInfo, error) {
@@ -111,6 +90,7 @@ func (h *Handler) GetJettonInfo(ctx context.Context, params oas.GetJettonInfoPar
 		Metadata:     metadata,
 		Verification: oas.JettonVerificationType(meta.Verification),
 		HoldersCount: holdersCount[account.ID],
+		Admin:        convertOptAccountAddress(data.Admin, h.addressBook),
 	}, nil
 }
 
@@ -193,6 +173,7 @@ func (h *Handler) GetJettons(ctx context.Context, params oas.GetJettonsParams) (
 			Metadata:     metadata,
 			Verification: oas.JettonVerificationType(meta.Verification),
 			HoldersCount: jettonsHolders[master.Address],
+			Admin:        convertOptAccountAddress(master.Admin, h.addressBook),
 		}
 		results = append(results, info)
 	}
@@ -210,7 +191,17 @@ func (h *Handler) GetJettonHolders(ctx context.Context, params oas.GetJettonHold
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	var results oas.JettonHolders
+	holderCounts, err := h.storage.GetJettonsHoldersCount(ctx, []tongo.AccountID{account.ID})
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return &oas.JettonHolders{}, nil
+	}
+	if err != nil {
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+	results := oas.JettonHolders{
+		Addresses: make([]oas.JettonHoldersAddressesItem, 0, len(holders)),
+		Total:     int64(holderCounts[account.ID]),
+	}
 	for _, holder := range holders {
 		results.Addresses = append(results.Addresses, oas.JettonHoldersAddressesItem{
 			Address: holder.Address.ToRaw(),
@@ -227,10 +218,16 @@ func (h *Handler) GetJettonsEvents(ctx context.Context, params oas.GetJettonsEve
 		return nil, toError(http.StatusBadRequest, err)
 	}
 	trace, err := h.storage.GetTrace(ctx, traceID)
+	if errors.Is(err, core.ErrEntityNotFound) {
+		return nil, toError(http.StatusNotFound, err)
+	}
+	if errors.Is(err, core.ErrTraceIsTooLong) {
+		return nil, toError(http.StatusRequestEntityTooLarge, err)
+	}
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
-	result, err := bath.FindActions(ctx, trace, bath.WithInformationSource(h.storage), bath.WithStraws([]bath.StrawFunc{bath.FindJettonTransfer}))
+	result, err := bath.FindActions(ctx, trace, bath.WithInformationSource(h.storage), bath.WithStraws(bath.JettonTransfersBurnsMints))
 	if err != nil {
 		return nil, toError(http.StatusInternalServerError, err)
 	}
@@ -252,4 +249,31 @@ func (h *Handler) GetJettonsEvents(ctx context.Context, params oas.GetJettonsEve
 		return nil, toError(http.StatusInternalServerError, err)
 	}
 	return &response, nil
+}
+
+func (h *Handler) GetJettonTransferPayload(ctx context.Context, params oas.GetJettonTransferPayloadParams) (*oas.JettonTransferPayload, error) {
+	accountID, err := ton.ParseAccountID(params.AccountID)
+	if err != nil {
+		return nil, toError(http.StatusBadRequest, err)
+	}
+	jettonMaster, err := ton.ParseAccountID(params.JettonID)
+	if err != nil {
+		return nil, toError(http.StatusBadRequest, err)
+	}
+	payload, err := h.storage.GetJettonTransferPayload(ctx, accountID, jettonMaster)
+	if err != nil {
+		if strings.Contains(err.Error(), "not implemented") {
+			return nil, toError(http.StatusNotImplemented, err)
+		}
+		return nil, toError(http.StatusInternalServerError, err)
+	}
+
+	res := oas.JettonTransferPayload{}
+	if payload.CustomPayload != nil {
+		res.CustomPayload = oas.NewOptString(*payload.CustomPayload)
+	}
+	if payload.StateInit != nil {
+		res.StateInit = oas.NewOptString(*payload.StateInit)
+	}
+	return &res, nil
 }

@@ -1,0 +1,34 @@
+{
+   "Actions": [
+     {
+       "TonTransfer": {
+         "Amount": 3000000,
+         "Comment": null,
+         "EncryptedComment": null,
+         "Recipient": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325abb",
+         "Sender": "0:6ccd325a858c379693fae2bcaab1c2906831a4e10a6c3bb44ee8b615bca1d220",
+         "Refund": null
+       },
+       "Success": true,
+       "Type": "TonTransfer",
+       "BaseTransactions": [
+         "0916cd818bacdf7b23a1c75dd3940f0dfe7a815162a58bddd32124c229efd56a"
+       ]
+     }
+   ],
+   "Accounts": [
+     {
+       "Account": "0:2cf3b5b8c891e517c9addbda1c0386a09ccacbb0e3faf630b51cfc8152325abb",
+       "Ton": 2999992,
+       "Fee": 8,
+       "Jettons": null
+     },
+     {
+       "Account": "0:6ccd325a858c379693fae2bcaab1c2906831a4e10a6c3bb44ee8b615bca1d220",
+       "Ton": -9540202,
+       "Fee": 6540202,
+       "Jettons": null
+     }
+   ],
+   "Extra": -6540202
+ }

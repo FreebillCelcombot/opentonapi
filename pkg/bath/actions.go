@@ -1,11 +1,15 @@
 package bath
 
 import (
+	"cmp"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"github.com/tonkeeper/opentonapi/pkg/core"
 	"math/big"
 	"reflect"
+
+	"github.com/tonkeeper/opentonapi/pkg/core"
+	"github.com/tonkeeper/tongo/ton"
 
 	"github.com/tonkeeper/tongo"
 	"github.com/tonkeeper/tongo/abi"
@@ -32,6 +36,8 @@ const (
 	JettonSwap            ActionType = "JettonSwap"
 	AuctionBid            ActionType = "AuctionBid"
 	DomainRenew           ActionType = "DomainRenew"
+	InscriptionMint       ActionType = "InscriptionMint"
+	InscriptionTransfer   ActionType = "InscriptionTransfer"
 
 	RefundDnsTg   RefundType = "DNS.tg"
 	RefundDnsTon  RefundType = "DNS.ton"
@@ -45,8 +51,10 @@ type RefundType string
 type NftAuctionType string
 
 const (
-	GetGemsAuction NftAuctionType = "getgems"
-	BasicAuction   NftAuctionType = "basic"
+	GetGemsAuction  NftAuctionType = "getgems"
+	DnsTonAuction                  = "DNS.ton"
+	DnsTgAuction                   = "DNS.tg"
+	NumberTgAuction                = "NUMBER.tg"
 )
 
 type (
@@ -78,8 +86,11 @@ type (
 		WithdrawStakeRequest  *WithdrawStakeRequestAction  `json:",omitempty"`
 		JettonSwap            *JettonSwapAction            `json:",omitempty"`
 		DnsRenew              *DnsRenewAction              `json:",omitempty"`
+		InscriptionMint       *InscriptionMintAction       `json:",omitempty"`
+		InscriptionTransfer   *InscriptionTransferAction   `json:",omitempty"`
 		Success               bool
 		Type                  ActionType
+		BaseTransactions      []ton.Bits256
 	}
 	TonTransferAction struct {
 		Amount           int64
@@ -218,6 +229,10 @@ func CollectActionsAndValueFlow(bubble *Bubble, forAccount *tongo.AccountID) ([]
 	if forAccount == nil || slices.Contains(bubble.Accounts, *forAccount) {
 		a := bubble.Info.ToAction()
 		if a != nil {
+			slices.SortFunc(bubble.Transaction, func(a, b ton.Bits256) int {
+				return cmp.Compare(binary.NativeEndian.Uint64(a[:8]), binary.NativeEndian.Uint64(b[:8])) //just for compact
+			})
+			a.BaseTransactions = slices.Compact(bubble.Transaction)
 			actions = append(actions, *a)
 		}
 	}
@@ -247,7 +262,7 @@ func (a Action) ContributeToExtra(account tongo.AccountID) int64 {
 		return 0
 	}
 	switch a.Type {
-	case NftItemTransfer, ContractDeploy, UnSubscription, JettonMint, JettonBurn, WithdrawStakeRequest, DomainRenew: // actions without extra
+	case NftItemTransfer, ContractDeploy, UnSubscription, JettonMint, JettonBurn, WithdrawStakeRequest, DomainRenew, InscriptionMint, InscriptionTransfer: // actions without extra
 		return 0
 	case TonTransfer:
 		return detectDirection(account, a.TonTransfer.Sender, a.TonTransfer.Recipient, a.TonTransfer.Amount)

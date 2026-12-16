@@ -24,7 +24,22 @@ func (s AccStatusChange) Validate() error {
 }
 
 func (s *Account) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
 	if err := func() error {
 		if s.GetMethods == nil {
 			return errors.New("nil is invalid value")
@@ -43,6 +58,10 @@ func (s *Account) Validate() error {
 }
 
 func (s *AccountEvent) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Actions == nil {
@@ -79,6 +98,10 @@ func (s *AccountEvent) Validate() error {
 }
 
 func (s *AccountEvents) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Events == nil {
@@ -115,6 +138,10 @@ func (s *AccountEvents) Validate() error {
 }
 
 func (s *AccountStaking) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Pools == nil {
@@ -149,6 +176,10 @@ func (s AccountStatus) Validate() error {
 }
 
 func (s *Accounts) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Accounts == nil {
@@ -185,6 +216,10 @@ func (s *Accounts) Validate() error {
 }
 
 func (s *Action) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Type.Validate(); err != nil {
@@ -443,6 +478,42 @@ func (s *Action) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.InscriptionTransfer.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "InscriptionTransfer",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.InscriptionMint.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "InscriptionMint",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.SimplePreview.Validate(); err != nil {
 			return err
 		}
@@ -453,6 +524,17 @@ func (s *Action) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if s.BaseTransactions == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "base_transactions",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -460,6 +542,10 @@ func (s *Action) Validate() error {
 }
 
 func (s *ActionSimplePreview) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Accounts == nil {
@@ -527,6 +613,10 @@ func (s ActionType) Validate() error {
 		return nil
 	case "DomainRenew":
 		return nil
+	case "InscriptionTransfer":
+		return nil
+	case "InscriptionMint":
+		return nil
 	case "Unknown":
 		return nil
 	default:
@@ -535,6 +625,10 @@ func (s ActionType) Validate() error {
 }
 
 func (s *ApyHistory) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := (validate.Float{}).Validate(float64(s.Apy)); err != nil {
@@ -554,6 +648,10 @@ func (s *ApyHistory) Validate() error {
 }
 
 func (s *AuctionBidAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.AuctionType.Validate(); err != nil {
@@ -606,6 +704,10 @@ func (s AuctionBidActionAuctionType) Validate() error {
 }
 
 func (s *Auctions) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Data == nil {
@@ -625,6 +727,10 @@ func (s *Auctions) Validate() error {
 }
 
 func (s *BlockCurrencyCollection) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Other == nil {
@@ -644,6 +750,10 @@ func (s *BlockCurrencyCollection) Validate() error {
 }
 
 func (s *BlockValueFlow) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.FromPrevBlk.Validate(); err != nil {
@@ -769,6 +879,10 @@ func (s *BlockValueFlow) Validate() error {
 }
 
 func (s *BlockchainAccountInspect) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Methods == nil {
@@ -815,6 +929,10 @@ func (s BlockchainAccountInspectCompiler) Validate() error {
 }
 
 func (s *BlockchainBlock) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.ValueFlow.Validate(); err != nil {
@@ -845,10 +963,31 @@ func (s *BlockchainBlock) Validate() error {
 }
 
 func (s *BlockchainBlockShards) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Shards == nil {
 			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Shards {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -863,7 +1002,74 @@ func (s *BlockchainBlockShards) Validate() error {
 	return nil
 }
 
+func (s *BlockchainBlockShardsShardsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.LastKnownBlock.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "last_known_block",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *BlockchainBlocks) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Blocks == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Blocks {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "blocks",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *BlockchainConfig) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.R7.Get(); ok {
@@ -1207,6 +1413,10 @@ func (s *BlockchainConfig) Validate() error {
 }
 
 func (s *BlockchainConfig10) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.CriticalParams == nil {
@@ -1226,6 +1436,10 @@ func (s *BlockchainConfig10) Validate() error {
 }
 
 func (s *BlockchainConfig12) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Workchains == nil {
@@ -1245,6 +1459,10 @@ func (s *BlockchainConfig12) Validate() error {
 }
 
 func (s *BlockchainConfig18) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.StoragePrices == nil {
@@ -1264,6 +1482,10 @@ func (s *BlockchainConfig18) Validate() error {
 }
 
 func (s *BlockchainConfig31) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.FundamentalSmcAddr == nil {
@@ -1283,6 +1505,10 @@ func (s *BlockchainConfig31) Validate() error {
 }
 
 func (s *BlockchainConfig44) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Accounts == nil {
@@ -1302,6 +1528,10 @@ func (s *BlockchainConfig44) Validate() error {
 }
 
 func (s *BlockchainConfig7) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Currencies == nil {
@@ -1321,6 +1551,10 @@ func (s *BlockchainConfig7) Validate() error {
 }
 
 func (s *BlockchainConfig71) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.OracleBridgeParams.Validate(); err != nil {
@@ -1340,6 +1574,10 @@ func (s *BlockchainConfig71) Validate() error {
 }
 
 func (s *BlockchainConfig72) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.OracleBridgeParams.Validate(); err != nil {
@@ -1359,6 +1597,10 @@ func (s *BlockchainConfig72) Validate() error {
 }
 
 func (s *BlockchainConfig73) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.OracleBridgeParams.Validate(); err != nil {
@@ -1378,6 +1620,10 @@ func (s *BlockchainConfig73) Validate() error {
 }
 
 func (s *BlockchainConfig79) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.JettonBridgeParams.Validate(); err != nil {
@@ -1397,6 +1643,10 @@ func (s *BlockchainConfig79) Validate() error {
 }
 
 func (s *BlockchainConfig81) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.JettonBridgeParams.Validate(); err != nil {
@@ -1416,6 +1666,10 @@ func (s *BlockchainConfig81) Validate() error {
 }
 
 func (s *BlockchainConfig82) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.JettonBridgeParams.Validate(); err != nil {
@@ -1435,6 +1689,10 @@ func (s *BlockchainConfig82) Validate() error {
 }
 
 func (s *BlockchainConfig9) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.MandatoryParams == nil {
@@ -1444,6 +1702,29 @@ func (s *BlockchainConfig9) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "mandatory_params",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *BlockchainRawAccount) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
 			Error: err,
 		})
 	}
@@ -1467,6 +1748,10 @@ func (s BouncePhaseType) Validate() error {
 }
 
 func (s *ComputePhase) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.SkipReason.Get(); ok {
@@ -1506,6 +1791,10 @@ func (s ComputeSkipReason) Validate() error {
 }
 
 func (s *ContractDeployAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Interfaces == nil {
@@ -1525,6 +1814,10 @@ func (s *ContractDeployAction) Validate() error {
 }
 
 func (s *DecodedMessage) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.ExtInMsgDecoded.Get(); ok {
@@ -1551,6 +1844,10 @@ func (s *DecodedMessage) Validate() error {
 }
 
 func (s *DecodedMessageExtInMsgDecoded) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.WalletV3.Get(); ok {
@@ -1613,6 +1910,10 @@ func (s *DecodedMessageExtInMsgDecoded) Validate() error {
 }
 
 func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.RawMessages == nil {
@@ -1632,6 +1933,10 @@ func (s *DecodedMessageExtInMsgDecodedWalletHighloadV2) Validate() error {
 }
 
 func (s *DecodedMessageExtInMsgDecodedWalletV3) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.RawMessages == nil {
@@ -1651,6 +1956,10 @@ func (s *DecodedMessageExtInMsgDecodedWalletV3) Validate() error {
 }
 
 func (s *DecodedMessageExtInMsgDecodedWalletV4) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.RawMessages == nil {
@@ -1670,6 +1979,10 @@ func (s *DecodedMessageExtInMsgDecodedWalletV4) Validate() error {
 }
 
 func (s *DepositStakeAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Implementation.Validate(); err != nil {
@@ -1689,6 +2002,10 @@ func (s *DepositStakeAction) Validate() error {
 }
 
 func (s *DnsExpiring) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Items == nil {
@@ -1725,6 +2042,10 @@ func (s *DnsExpiring) Validate() error {
 }
 
 func (s *DnsExpiringItemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.DNSItem.Get(); ok {
@@ -1751,6 +2072,10 @@ func (s *DnsExpiringItemsItem) Validate() error {
 }
 
 func (s *DnsRecord) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Wallet.Get(); ok {
@@ -1788,6 +2113,10 @@ func (s *DnsRecord) Validate() error {
 }
 
 func (s *DomainBids) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Data == nil {
@@ -1807,6 +2136,10 @@ func (s *DomainBids) Validate() error {
 }
 
 func (s *DomainInfo) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Item.Get(); ok {
@@ -1833,6 +2166,10 @@ func (s *DomainInfo) Validate() error {
 }
 
 func (s *DomainNames) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Domains == nil {
@@ -1852,6 +2189,10 @@ func (s *DomainNames) Validate() error {
 }
 
 func (s *Event) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Actions == nil {
@@ -1916,6 +2257,10 @@ func (s *Event) Validate() error {
 }
 
 func (s *FoundAccounts) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Addresses == nil {
@@ -1934,7 +2279,57 @@ func (s *FoundAccounts) Validate() error {
 	return nil
 }
 
+func (s *GaslessConfig) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.GasJettons == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "gas_jettons",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *GaslessEstimateReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Messages == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "messages",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *GetAccountsReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.AccountIds == nil {
@@ -1944,6 +2339,77 @@ func (s *GetAccountsReq) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "account_ids",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s GetBlockchainAccountTransactionsSortOrder) Validate() error {
+	switch s {
+	case "desc":
+		return nil
+	case "asc":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s GetInscriptionOpTemplateOperation) Validate() error {
+	switch s {
+	case "transfer":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s GetInscriptionOpTemplateType) Validate() error {
+	switch s {
+	case "ton20":
+		return nil
+	case "gram20":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *GetMarketsRatesOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Markets == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Markets {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "markets",
 			Error: err,
 		})
 	}
@@ -1954,6 +2420,10 @@ func (s *GetAccountsReq) Validate() error {
 }
 
 func (s *GetNftItemsByAddressesReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.AccountIds == nil {
@@ -1972,7 +2442,34 @@ func (s *GetNftItemsByAddressesReq) Validate() error {
 	return nil
 }
 
+func (s *GetOutMsgQueueSizesOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Shards == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "shards",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *GetRatesOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Rates.Validate(); err != nil {
@@ -2014,6 +2511,10 @@ func (s GetRatesOKRates) Validate() error {
 }
 
 func (s *GetRawBlockProofOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Steps == nil {
@@ -2050,6 +2551,10 @@ func (s *GetRawBlockProofOK) Validate() error {
 }
 
 func (s *GetRawBlockProofOKStepsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.LiteServerBlockLinkForward.Validate(); err != nil {
@@ -2069,6 +2574,10 @@ func (s *GetRawBlockProofOKStepsItem) Validate() error {
 }
 
 func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForward) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Signatures.Validate(); err != nil {
@@ -2088,6 +2597,10 @@ func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForward) Validate() error
 }
 
 func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Signatures == nil {
@@ -2107,6 +2620,10 @@ func (s *GetRawBlockProofOKStepsItemLiteServerBlockLinkForwardSignatures) Valida
 }
 
 func (s *GetRawListBlockTransactionsOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Ids == nil {
@@ -2126,6 +2643,10 @@ func (s *GetRawListBlockTransactionsOK) Validate() error {
 }
 
 func (s *GetRawShardBlockProofOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Links == nil {
@@ -2145,6 +2666,10 @@ func (s *GetRawShardBlockProofOK) Validate() error {
 }
 
 func (s *GetRawTransactionsOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Ids == nil {
@@ -2164,6 +2689,10 @@ func (s *GetRawTransactionsOK) Validate() error {
 }
 
 func (s *GetStakingPoolHistoryOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Apy == nil {
@@ -2200,6 +2729,10 @@ func (s *GetStakingPoolHistoryOK) Validate() error {
 }
 
 func (s *GetStakingPoolInfoOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Implementation.Validate(); err != nil {
@@ -2230,6 +2763,10 @@ func (s *GetStakingPoolInfoOK) Validate() error {
 }
 
 func (s *GetStakingPoolsOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Pools == nil {
@@ -2299,6 +2836,10 @@ func (s GetStakingPoolsOKImplementations) Validate() error {
 }
 
 func (s *GetStorageProvidersOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Providers == nil {
@@ -2317,7 +2858,153 @@ func (s *GetStorageProvidersOK) Validate() error {
 	return nil
 }
 
+func (s *InscriptionBalance) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InscriptionBalanceType) Validate() error {
+	switch s {
+	case "ton20":
+		return nil
+	case "gram20":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *InscriptionBalances) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Inscriptions == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Inscriptions {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "inscriptions",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *InscriptionMintAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InscriptionMintActionType) Validate() error {
+	switch s {
+	case "ton20":
+		return nil
+	case "gram20":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *InscriptionTransferAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s InscriptionTransferActionType) Validate() error {
+	switch s {
+	case "ton20":
+		return nil
+	case "gram20":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *JettonBalance) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Price.Get(); ok {
@@ -2355,6 +3042,10 @@ func (s *JettonBalance) Validate() error {
 }
 
 func (s *JettonBridgeParams) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Oracles == nil {
@@ -2374,6 +3065,10 @@ func (s *JettonBridgeParams) Validate() error {
 }
 
 func (s *JettonBurnAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Jetton.Validate(); err != nil {
@@ -2393,6 +3088,10 @@ func (s *JettonBurnAction) Validate() error {
 }
 
 func (s *JettonHolders) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Addresses == nil {
@@ -2412,6 +3111,10 @@ func (s *JettonHolders) Validate() error {
 }
 
 func (s *JettonInfo) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Verification.Validate(); err != nil {
@@ -2431,6 +3134,10 @@ func (s *JettonInfo) Validate() error {
 }
 
 func (s *JettonMintAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Jetton.Validate(); err != nil {
@@ -2450,6 +3157,10 @@ func (s *JettonMintAction) Validate() error {
 }
 
 func (s *JettonPreview) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Verification.Validate(); err != nil {
@@ -2469,6 +3180,10 @@ func (s *JettonPreview) Validate() error {
 }
 
 func (s *JettonQuantity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Jetton.Validate(); err != nil {
@@ -2488,6 +3203,10 @@ func (s *JettonQuantity) Validate() error {
 }
 
 func (s *JettonSwapAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Dex.Validate(); err != nil {
@@ -2556,6 +3275,10 @@ func (s JettonSwapActionDex) Validate() error {
 }
 
 func (s *JettonTransferAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Refund.Get(); ok {
@@ -2606,6 +3329,10 @@ func (s JettonVerificationType) Validate() error {
 }
 
 func (s *Jettons) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Jettons == nil {
@@ -2642,6 +3369,10 @@ func (s *Jettons) Validate() error {
 }
 
 func (s *JettonsBalances) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Balances == nil {
@@ -2677,7 +3408,75 @@ func (s *JettonsBalances) Validate() error {
 	return nil
 }
 
+func (s *MarketTonRates) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.UsdPrice)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "usd_price",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *Message) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.MsgType.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "msg_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Init.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "init",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *MessageConsequences) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Trace.Validate(); err != nil {
@@ -2718,7 +3517,24 @@ func (s *MessageConsequences) Validate() error {
 	return nil
 }
 
+func (s MessageMsgType) Validate() error {
+	switch s {
+	case "int_msg":
+		return nil
+	case "ext_in_msg":
+		return nil
+	case "ext_out_msg":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *MethodExecutionResult) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Stack == nil {
@@ -2745,6 +3561,142 @@ func (s *MethodExecutionResult) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "stack",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *Multisig) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Signers == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "signers",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Proposers == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "proposers",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Orders == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Orders {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "orders",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *MultisigOrder) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Signers == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "signers",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Risk.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "risk",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *Multisigs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Multisigs == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Multisigs {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "multisigs",
 			Error: err,
 		})
 	}
@@ -2793,6 +3745,10 @@ func (s NftApprovedByItem) Validate() error {
 }
 
 func (s *NftCollection) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.ApprovedBy.Validate(); err != nil {
@@ -2812,6 +3768,10 @@ func (s *NftCollection) Validate() error {
 }
 
 func (s *NftCollections) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.NftCollections == nil {
@@ -2848,6 +3808,10 @@ func (s *NftCollections) Validate() error {
 }
 
 func (s *NftItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.ApprovedBy.Validate(); err != nil {
@@ -2860,6 +3824,17 @@ func (s *NftItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Trust.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trust",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -2867,6 +3842,10 @@ func (s *NftItem) Validate() error {
 }
 
 func (s *NftItemTransferAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Refund.Get(); ok {
@@ -2893,6 +3872,10 @@ func (s *NftItemTransferAction) Validate() error {
 }
 
 func (s *NftItems) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.NftItems == nil {
@@ -2929,6 +3912,10 @@ func (s *NftItems) Validate() error {
 }
 
 func (s *NftPurchaseAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.AuctionType.Validate(); err != nil {
@@ -2960,11 +3947,13 @@ func (s *NftPurchaseAction) Validate() error {
 
 func (s NftPurchaseActionAuctionType) Validate() error {
 	switch s {
+	case "DNS.ton":
+		return nil
 	case "DNS.tg":
 		return nil
-	case "getgems":
+	case "NUMBER.tg":
 		return nil
-	case "basic":
+	case "getgems":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -2972,6 +3961,10 @@ func (s NftPurchaseActionAuctionType) Validate() error {
 }
 
 func (s *OracleBridgeParams) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Oracles == nil {
@@ -2991,6 +3984,10 @@ func (s *OracleBridgeParams) Validate() error {
 }
 
 func (s *PoolImplementation) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Socials == nil {
@@ -3023,6 +4020,10 @@ func (s PoolImplementationType) Validate() error {
 }
 
 func (s *PoolInfo) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Implementation.Validate(); err != nil {
@@ -3052,7 +4053,85 @@ func (s *PoolInfo) Validate() error {
 	return nil
 }
 
+func (s *ReducedBlock) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.ShardsBlocks == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "shards_blocks",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Parent == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "parent",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ReducedBlocks) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Blocks == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Blocks {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "blocks",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *Refund) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Type.Validate(); err != nil {
@@ -3085,6 +4164,10 @@ func (s RefundType) Validate() error {
 }
 
 func (s *Risk) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Jettons == nil {
@@ -3149,6 +4232,10 @@ func (s *Risk) Validate() error {
 }
 
 func (s *SendBlockchainMessageReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := (validate.Array{
@@ -3172,7 +4259,34 @@ func (s *SendBlockchainMessageReq) Validate() error {
 	return nil
 }
 
+func (s *SignRawParams) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Messages == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "messages",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *SmartContractAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Refund.Get(); ok {
@@ -3198,7 +4312,34 @@ func (s *SmartContractAction) Validate() error {
 	return nil
 }
 
+func (s *StateInit) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Interfaces == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "interfaces",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *StoragePhase) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.StatusChange.Validate(); err != nil {
@@ -3218,6 +4359,10 @@ func (s *StoragePhase) Validate() error {
 }
 
 func (s *Subscriptions) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Subscriptions == nil {
@@ -3237,6 +4382,10 @@ func (s *Subscriptions) Validate() error {
 }
 
 func (s *TokenRates) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Prices.Get(); ok {
@@ -3285,6 +4434,10 @@ func (s TokenRatesPrices) Validate() error {
 }
 
 func (s *TonTransferAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if value, ok := s.Refund.Get(); ok {
@@ -3311,6 +4464,10 @@ func (s *TonTransferAction) Validate() error {
 }
 
 func (s *Trace) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Transaction.Validate(); err != nil {
@@ -3366,6 +4523,10 @@ func (s *Trace) Validate() error {
 }
 
 func (s *TraceIDs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Traces == nil {
@@ -3385,6 +4546,10 @@ func (s *TraceIDs) Validate() error {
 }
 
 func (s *Transaction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.OrigStatus.Validate(); err != nil {
@@ -3420,8 +4585,43 @@ func (s *Transaction) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.InMsg.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "in_msg",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.OutMsgs == nil {
 			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.OutMsgs {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -3512,6 +4712,10 @@ func (s TransactionType) Validate() error {
 }
 
 func (s *Transactions) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Transactions == nil {
@@ -3547,7 +4751,26 @@ func (s *Transactions) Validate() error {
 	return nil
 }
 
+func (s TrustType) Validate() error {
+	switch s {
+	case "whitelist":
+		return nil
+	case "graylist":
+		return nil
+	case "blacklist":
+		return nil
+	case "none":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *TvmStackRecord) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Type.Validate(); err != nil {
@@ -3609,6 +4832,10 @@ func (s TvmStackRecordType) Validate() error {
 }
 
 func (s *Validators) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Validators == nil {
@@ -3628,6 +4855,10 @@ func (s *Validators) Validate() error {
 }
 
 func (s *ValidatorsSet) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.List == nil {
@@ -3647,6 +4878,10 @@ func (s *ValidatorsSet) Validate() error {
 }
 
 func (s *ValueFlow) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		var failures []validate.FieldError
@@ -3680,6 +4915,10 @@ func (s *ValueFlow) Validate() error {
 }
 
 func (s *ValueFlowJettonsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Jetton.Validate(); err != nil {
@@ -3699,6 +4938,10 @@ func (s *ValueFlowJettonsItem) Validate() error {
 }
 
 func (s *WalletDNS) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if s.Names == nil {
@@ -3718,6 +4961,10 @@ func (s *WalletDNS) Validate() error {
 }
 
 func (s *WithdrawStakeAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Implementation.Validate(); err != nil {
@@ -3737,6 +4984,10 @@ func (s *WithdrawStakeAction) Validate() error {
 }
 
 func (s *WithdrawStakeRequestAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
 	var failures []validate.FieldError
 	if err := func() error {
 		if err := s.Implementation.Validate(); err != nil {
